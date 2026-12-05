@@ -213,7 +213,7 @@ const SOLDIER_KEYS=['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_th
 const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_archer',gob_horn:'wei_archer',gob_blade:'wei_spear',gob_kid:'wei_spear',gob_wolf:'wei_spear',wolf_free:'wei_spear',gob_boar:'rattan',gob_shield:'rattan',gob_chief:'rattan',gob_paladin:'rattan',gob_king:'rattan',skeleton:'rattan',gob_ghost:'wei_spear'};
 const soldierKind=z=>MAPK[z.k]||'wei_sword';
 const densityCount=n=>Math.max(1,Math.round(n*.4));
-let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={};
+let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
 function imgTex(n,rep){const im=TXI[n];if(!im)return null;const t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;}
 async function loadArt(){
   const [ri,rj,si,sj]=await Promise.all([loadImg('art/sanguo/zhuge.png'),getJSON('art/sanguo/zhuge.json'),loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);
@@ -232,6 +232,11 @@ async function loadArt(){
   TXI={};await Promise.all(['grass','dirt','gravel','moss','stone','wood','hide','bark','leaf_round','leaf_pine','leaf_bush'].map(async n=>{const im=await loadImg(`art/wild3d/tex/${n}.png`);if(im)TXI[n]=im;}));
   for(const n of ['grass','dirt','gravel','moss']){const im=TXI[n];if(!im)continue;const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);TXD[n]={w:im.width,h:im.height,d:g.getImageData(0,0,im.width,im.height).data};}
   {const [pi,pj]=await Promise.all([loadImg('art/wild3d/props.png'),getJSON('art/wild3d/props.json')]);if(pi&&pj){PROP={};for(const k in pj)PROP[k]=pj[k].map(([x,y,w,h])=>({t:crop(pi,x,y,w,h),w,h}));if(pj.fire_base){const [x,y,w,h]=pj.fire_base[0],hh=Math.round(h*.52);PROP.fire_front=[{t:crop(pi,x,y+hh,w,h-hh),w,h:h-hh}];}{const [qi,qj]=await Promise.all([loadImg('art/wild3d/props2.png'),getJSON('art/wild3d/props2.json')]);if(qi&&qj)for(const k in qj)PROP[k]=qj[k].map(([x,y,w,h])=>({t:crop(qi,x,y,w,h),w,h}));}if(PROP.scarecrow){const mk=f=>({t:f.t,w:f.w,h:f.h,ax:f.w/2,ay:f.h-3,u:2.1/f.h}),S3=PROP.scarecrow.map(mk);GOB.dummy={idle0:S3[0],walk0:S3[0],hurt:S3[1],bounce:S3[2]||S3[0],fall:S3[0],down:S3[0]};}for(const t of PROP.water){t.t.wrapS=t.t.wrapT=THREE.RepeatWrapping;t.t.needsUpdate=true;}}}
+  // 黄巾战场独立图集与地砖：只在荒野取用，不改卧龙岗素材。
+  {const root='art/sanguo/battlefield/',[im,data,...tiles]=await Promise.all([loadImg(root+'props.png'),getJSON(root+'props.json'),...['grass','dirt','gravel','moss'].map(n=>loadImg(root+n+'.png'))]);
+    if(!im||!data||tiles.some(t=>!t))throw new Error('黄巾战场素材载入失败');
+    for(const n in data)BATTLE_PROP[n]=data[n].map(([x,y,w,h])=>({t:crop(im,x,y,w,h),w,h}));
+    ['grass','dirt','gravel','moss'].forEach((n,i)=>{const im=tiles[i],c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);BATTLE_TXD[n]={w:im.width,h:im.height,d:g.getImageData(0,0,im.width,im.height).data};});}
   const hv=await loadImg('art/ui2/hp_vial.png');if(hv)FXA.vial=crop(hv,0,0,hv.width,hv.height);
 }
 // THREE.Sprite 的着色器取缩放长度，负缩放不会空城计，所以翻转改用空城计贴图
@@ -246,30 +251,28 @@ const MAP={sites:[],regions:[],walls:[],decor:[],roads:[],roadMask:null,zone:nul
 const mapDanger=(x,z)=>Math.max(0,Math.min(1,1-Math.hypot(x-MW/2,z-MH/2)/(MW*.5)));
 // [素材名,局部x,局部z,显示高度,阻挡宽,阻挡深]；只旋转布局坐标，贴片保持素材视角。
 const SITE_LAYOUT={
- small:[['g_tent',0,-2,2.8,2,1],['g_roast',0,1,1.3,0,0]],
- large:[['g_tent',-4,-2,2.7,2,1],['g_tent',4,-2,2.7,2,1],['g_barracks',0,-5,3.1,4,2],['g_roast',0,2,1.4,0,0],['g_rack',-4,2,2,1,1],['g_totem',5,3,2.8,1,1],['g_meatrack',-5,4,2,1,1],['g_pot',2,3,1.5,0,0],['g_bedroll',-2,0,.65,0,0],['g_banner',5,-4,2.8,0,0]],
+ small:[['g_tent',0,-2,2.1,3,1.5],['g_pot',3,2,1.1,0,0],['g_loot',-3,2,1,0,0],['g_banner',3,-2,2.6,0,0]],
+ large:[['g_barracks',-2,-4,2.5,5,1.8],['g_tent',4,-3,2,3,1.5],['g_pot',-4,2,1.1,0,0],['g_rack',5,2,1.6,0,0],['h_cart',-5,4,1.4,0,0],['g_loot',4,5,1.1,0,0],['g_banner',5,-5,2.7,0,0]],
  lumber:[['logpile',-3,-2,1.6,2,1],['chopblock',0,0,1.1,1,1],['sawhorse',3,-1,1.3,1,1],['woodstack',-3,2,1.4,2,1],['wheelbarrow',3,3,1.4,1,1]],
- mine:[['mine',0,-3,4,4,2],['minecart',-3,1,1.4,1,1],['orepile',3,0,1.1,1,1],['minebeam',4,-3,2,1,1],['tools',2,3,1.2,0,0]],
- fort:[['g_chieftent',0,-5,4.4,5,2],['g_barracks',-5,0,3.1,4,2],['g_barracks',5,0,3.1,4,2],['g_barracks',-5,5,3.1,4,2],['g_dummy',5,4,1.7,0,0],['g_dummy',7,5,1.7,0,0],['g_rack',6,7,1.8,1,1],['g_banner',-7,-5,3,0,0],['g_banner',7,-5,3,0,0],['g_loot',3,-5,1.1,0,0]],
- ruin:[['r_pillar',-4,-3,3.5,1,1],['r_pillar_broken',4,-3,2.8,1,1],['r_pillar_fallen',-4,2,1.1,0,0],['r_statue',4,2,3.1,1,1],['r_statue_fallen',-2,4,1,0,0],['r_stele',2,-4,2.3,1,1],['r_arch',0,5,3.5,0,0],['r_fountain',-3,0,1.8,1,1],['r_stairs',3,4,1,0,0],['r_rubble',-5,4,.7,0,0]]
+ mine:[['mine',0,-3,4,4,2],['minecart',-3,1,1.4,1,1],['orepile',3,0,1.1,0,0],['minebeam',4,-3,2,1,1],['tools',2,3,1.2,0,0]],
+ fort:[['g_chieftent',0,-6,3.4,6,2],['g_barracks',-5.5,-1,2.4,5,1.8],['g_barracks',5.5,-1,2.4,5,1.8],['g_rack',-7,5,1.6,0,0],['h_cart',6,6,1.5,0,0],['g_banner',-7,-6,2.8,0,0],['g_banner',7,-6,2.8,0,0],['g_loot',6,3,1.2,0,0]],
+ ruin:[['wall_h_broken',-4,-3,1.1,2,1],['wall_h_broken',4,-3,1,2,1],['logpile',-4,3,.9,0,0],['g_loot',4,3,.8,0,0],['g_rack',3,-4,1.2,0,0]]
 };
 const mapRot=(x,z,r)=>r===1?[-z,x]:r===2?[-x,-z]:r===3?[z,-x]:[x,z];
 function mapPos(site,x,z){const q=mapRot(x,z,site.rot);return [site.x+q[0],site.z+q[1]];}
 function mapCells(x,z,w,d){const a=[];for(let j=Math.floor(z-d/2+.5);j<Math.ceil(z+d/2);j++)for(let i=Math.floor(x-w/2+.5);i<Math.ceil(x+w/2);i++)if(i>0&&j>0&&i<MW-1&&j<MH-1)a.push(j*MW+i);return a;}
 function mapBlock(x,z,w,d){const cells=mapCells(x,z,w,d);for(const n of cells)solid[n]=1;return cells;}
-function mapAddWall(site,name,x,z,axis,gate=false,corner=false){const p=mapPos(site,x,z),vertical=(axis==='v')!==(site.rot%2===1);let n=name;if(site.rot%2){n=n.replace('_h','_TMP').replace('_v','_h').replace('_TMP','_v');}if(corner){const keys=['tl','tr','br','bl'],id=keys.indexOf(name.slice(7));n='corner_'+keys[(id+site.rot)%4];}const w=gate?(vertical?1:4):(vertical?1:2),d=gate?(vertical?4:1):(vertical?2:1),cells=mapBlock(...p,w,d);MAP.walls.push({x:p[0],z:p[1],name:n,vertical,gate,corner,cells,site,broken:false,s:null});}
+function mapAddWall(site,name,x,z,axis,gate=false,corner=false){const p=mapPos(site,x,z),vertical=(axis==='v')!==(site.rot%2===1);let n=name;if(site.rot%2){n=n.replace('_h','_TMP').replace('_v','_h').replace('_TMP','_v');}if(corner){const keys=['tl','tr','br','bl'],id=keys.indexOf(name.slice(7));n='corner_'+keys[(id+site.rot)%4];}const w=gate?(vertical?1:4):(vertical?1:2),d=gate?(vertical?4:1):(vertical?2:1),cells=gate?[]:mapBlock(...p,w,d);if(gate)n+='_open';MAP.walls.push({x:p[0],z:p[1],name:n,vertical,gate,corner,cells,site,broken:gate,s:null});}
 function planFort(site){for(const z of [-10,10]){for(const x of [-9,-7,-5,-3,3,5,7,9])mapAddWall(site,Math.random()<.5?'wall_h':'wall_h2',x,z,'h');mapAddWall(site,'gate_h',0,z,'h',true);}for(const x of [-10,10])for(let z=-9;z<=9;z+=2)mapAddWall(site,Math.random()<.5?'wall_v':'wall_v2',x,z,'v');for(const [name,x,z] of [['corner_tl',-10,-10],['corner_tr',10,-10],['corner_bl',-10,10],['corner_br',10,10]])mapAddWall(site,name,x,z,'h',false,true);}
 function siteEntry(site,n,x,z,h,w=0,d=0){const p=mapPos(site,x,z),e={n,x:p[0],z:p[1],h,site};MAP.decor.push(e);if(w&&d)mapBlock(...p,site.rot%2?d:w,site.rot%2?w:d);return e;}
-function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,fort:12,ruin:8}[kind],site={kind,x:Math.floor(x)+.5,z:Math.floor(z)+.5,rot,r,slots:[],skeletons:[]};MAP.sites.push(site);for(let y=Math.max(1,(site.z-r)|0);y<Math.min(MH-1,site.z+r+1);y++)for(let x=Math.max(1,(site.x-r)|0);x<Math.min(MW-1,site.x+r+1);x++)MAP.reserved[y*MW+x]=1;for(const a of SITE_LAYOUT[kind])siteEntry(site,...a);
- if(kind==='small')for(const [n,x,z,h] of [['g_crates',-3,1,1.2],['g_barrel',3,0,1.1],['g_bones',2,3,.5]])if(Math.random()<.8)siteEntry(site,n,x,z,h);
- if(kind==='large'&&Math.random()<.5)siteEntry(site,'g_tent',-3,-5,2.5,2,1);
+function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,fort:12,ruin:8}[kind],site={kind,x:Math.floor(x)+.5,z:Math.floor(z)+.5,rot,r,slots:[],skeletons:[]};MAP.sites.push(site);for(let y=Math.max(1,(site.z-r)|0);y<Math.min(MH-1,site.z+r+1);y++)for(let x=Math.max(1,(site.x-r)|0);x<Math.min(MW-1,site.x+r+1);x++){MAP.reserved[y*MW+x]=1;if(Math.hypot(x-site.x,y-site.z)<r-1)tile[y*MW+x]=DIRT;}for(const a of SITE_LAYOUT[kind])siteEntry(site,...a);
  if(kind==='fort'){planFort(site);for(const [x,z] of [[-9,-9],[9,-9],[-9,9],[9,9]])siteEntry(site,'gwatch',x,z,5,1,1);MAP.fort=site;}
- if(kind==='ruin'){ruins.push([site.x-.5,site.z-.5]);for(const x of [-6,-3,3,6]){if(Math.random()<.8)siteEntry(site,PICK(['rwall_h','rwall_h2','rwall_h_low']),x,-6,1.5,2,1);if(Math.random()<.5)siteEntry(site,'rwall_h_low',x,6,1,0,0);}for(const z of [-4,-1,3])for(const x of [-6,6])if(Math.random()<.7)siteEntry(site,PICK(['rwall_v','rwall_v_low']),x,z,2,1,1);siteEntry(site,'rwall_corner',-6,-6,2);}
+ if(kind==='ruin')ruins.push([site.x-.5,site.z-.5]);
  else{site.campId=camps.length;camps.push([site.x-.5,site.z-.5]);if(['small','large'].includes(kind))fires.push(mapPos(site,0,kind==='small'?1:2));}
  return site;}
 function planWild(set,trees,rocks){MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
  const seeds=shuffleArr(Array.from({length:16},(_,i)=>[i%4,(i/4)|0])).slice(0,RI(12,16));seeds.forEach(([x,z],i)=>MAP.regions.push({x:(x+.5)*MW/4+R(-9,9),z:(z+.5)*MH/4+R(-9,9),type:['forest','grass','rock','ruin'][i%4]}));
- for(let z=0;z<MH;z++)for(let x=0;x<MW;x++){const X=x+Math.sin(z*.11)*5,Z=z+Math.sin(x*.13)*5;let best=Infinity,id=0;MAP.regions.forEach((r,i)=>{const d=(X-r.x)**2+(Z-r.z)**2;if(d<best){best=d;id=i;}});MAP.zone[z*MW+x]=id;const type=MAP.regions[id].type;set(x,z,type==='forest'?MOSS:type==='rock'?ROCKY:type==='ruin'&&Math.random()<.55?ROCKY:GRASS);}
+ for(let z=0;z<MH;z++)for(let x=0;x<MW;x++){const X=x+Math.sin(z*.11)*5,Z=z+Math.sin(x*.13)*5;let best=Infinity,id=0;MAP.regions.forEach((r,i)=>{const d=(X-r.x)**2+(Z-r.z)**2;if(d<best){best=d;id=i;}});MAP.zone[z*MW+x]=id;const type=MAP.regions[id].type;set(x,z,type==='forest'?MOSS:type==='rock'?(Math.sin(x*.16)+Math.cos(z*.13)>.8?ROCKY:DIRT):type==='ruin'?DIRT:Math.sin(x*.12)+Math.cos(z*.09)>.1?DIRT:GRASS);}
  newSite('fort',MW/2,MH/2,RI(0,3));
  const place=(kind,min,max,count)=>{const rad={small:5,large:8,lumber:6,mine:6,ruin:8}[kind];for(let j=0;j<count;j++){let p=null;for(let k=0;k<2500;k++){const a=R(0,Math.PI*2),r=R(min,max)*MW/2,x=MW/2+Math.cos(a)*r,z=MH/2+Math.sin(a)*r;if(x<rad+4||z<rad+4||x>MW-rad-5||z>MH-rad-5||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+rad+3))continue;p=[x,z];break;}if(p)newSite(kind,...p);}};
  for(let id=0;id<MAP.regions.length;id++)if(MAP.regions[id].type==='ruin'){const r=MAP.regions[id],want=RI(1,2);for(let j=0;j<want;j++){let p=null;for(let t=0;t<1800;t++){const x=RI(11,MW-12),z=RI(11,MH-12);if(MAP.zone[z*MW+x]!==id||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+10))continue;p=[x,z];break;}if(p)newSite('ruin',...p);}}
@@ -277,24 +280,24 @@ function planWild(set,trees,rocks){MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.
  const side=RI(0,3),along=RI(15,MW-16);MAP.spawn=side===0?[4.5,along+.5]:side===1?[MW-4.5,along+.5]:side===2?[along+.5,4.5]:[along+.5,MH-4.5];for(let i=0;i<120&&MAP.sites.some(s=>Math.hypot(s.x-MAP.spawn[0],s.z-MAP.spawn[1])<s.r+4);i++){const v=RI(10,MW-11)+.5;MAP.spawn=side===0?[4.5,v]:side===1?[MW-4.5,v]:side===2?[v,4.5]:[v,MH-4.5];}const corners=shuffleArr([[8.5,8.5],[MW-9.5,8.5],[8.5,MH-9.5],[MW-9.5,MH-9.5]]);MAP.exits=corners.slice(0,3).map(p=>{for(let i=0;i<150;i++){const x=p[0]<MW/2?R(5,20):R(MW-20,MW-5),z=p[1]<MH/2?R(5,20):R(MH-20,MH-5);if(!MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+4))return [Math.floor(x)+.5,Math.floor(z)+.5];}return p;});
  for(const p of [MAP.spawn,...MAP.exits])for(const n of mapCells(...p,7,7))MAP.reserved[n]=1;
  // 池塘避开模板；道路寻路也把水当作硬障碍。
- for(let p=0;p<7;p++){const x=RI(10,MW-11),z=RI(10,MH-11),r=R(2,4);for(let y=z-4;y<=z+4;y++)for(let i=x-4;i<=x+4;i++){const n=y*MW+i;if(!MAP.reserved[n]&&Math.hypot(i-x,y-z)<r){set(i,y,WATER);solid[n]=1;}}}
+ for(let p=0;p<3;p++){const x=RI(10,MW-11),z=RI(10,MH-11),r=R(2,3);if(mapDanger(x,z)>.45)continue;for(let y=z-4;y<=z+4;y++)for(let i=x-4;i<=x+4;i++){const n=y*MW+i;if(!MAP.reserved[n]&&Math.hypot(i-x,y-z)<r){set(i,y,WATER);solid[n]=1;}}}
  MAP.hard=solid.slice();
- for(let z=2;z<MH-2;z++)for(let x=2;x<MW-2;x++){const n=z*MW+x,type=MAP.regions[MAP.zone[n]].type;if(MAP.reserved[n]||solid[n])continue;const td={forest:.085,grass:.007,rock:.008,ruin:.014}[type],rd={forest:.003,grass:.002,rock:.028,ruin:.008}[type];if(Math.random()<td){trees.push([x,z,Math.random()<.5]);solid[n]=1;}else if(Math.random()<rd){rocks.push([x,z,R(.6,1.1)]);solid[n]=1;}}
- for(const site of MAP.sites)if(site.kind==='mine')for(let x=-4;x<=4;x+=2){const p=mapPos(site,x,-5);rocks.push([p[0]|0,p[1]|0,1.1]);solid[(p[1]|0)*MW+(p[0]|0)]=MAP.hard[(p[1]|0)*MW+(p[0]|0)]=1;}
+ for(let z=2;z<MH-2;z++)for(let x=2;x<MW-2;x++){const n=z*MW+x,type=MAP.regions[MAP.zone[n]].type;if(MAP.reserved[n]||solid[n])continue;const edge=mapDanger(x,z)<.4?1:.35,td={forest:.085,grass:.007,rock:.008,ruin:.014}[type]*.5*edge,rd={forest:.003,grass:.002,rock:.028,ruin:.008}[type]*.5*edge;if(Math.random()<td){trees.push([x,z,Math.random()<.5]);solid[n]=1;}else if(Math.random()<rd){rocks.push([x,z,R(.6,1.1)]);solid[n]=1;}}
+ for(const site of MAP.sites)if(site.kind==='mine')for(const x of [-4,4]){const p=mapPos(site,x,-5);rocks.push([p[0]|0,p[1]|0,1.1]);solid[(p[1]|0)*MW+(p[0]|0)]=MAP.hard[(p[1]|0)*MW+(p[0]|0)]=1;}
  planRoads(trees,rocks);[EX.x,EX.z]=MAP.exits[0];}
-function roadFits(x,z){return x>1&&z>1&&x<MW-3&&z<MH-3&&[0,1,MW,MW+1].every(d=>!MAP.hard[z*MW+x+d]);}
+function roadFits(x,z){return x>3&&z>3&&x<MW-4&&z<MH-4&&mapCells(x+.5,z+.5,6,6).every(n=>!MAP.hard[n]);}
 function roadAnchor(p){const x=p[0]|0,z=p[1]|0;for(let r=0;r<8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(roadFits(x+dx,z+dy))return [x+dx,z+dy];return [x,z];}
-function planRoads(trees,rocks){const nodes=[MAP.spawn,...MAP.exits,...MAP.sites.map(s=>mapPos(s,0,s.kind==='fort'?12:s.r-1))].map(roadAnchor),done=new Set([0]),N=MW*MH;while(done.size<nodes.length){const prev=new Int32Array(N).fill(-1),q=new Int32Array(N);let h=0,t=0;for(const i of done){const [x,z]=nodes[i],n=z*MW+x;prev[n]=n;q[t++]=n;}let end=-1,target=-1;const goals=new Map(nodes.map(([x,z],i)=>[z*MW+x,i]).filter(([,i])=>!done.has(i)));while(h<t&&end<0){const n=q[h++];if(goals.has(n)){end=n;target=goals.get(n);break;}const x=n%MW,z=n/MW|0;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=z+dz,k=b*MW+a;if(roadFits(a,b)&&prev[k]<0){prev[k]=n;q[t++]=k;}}}if(end<0)break;done.add(target);const path=[];for(let n=end;;n=prev[n]){path.push([n%MW+.5,(n/MW|0)+.5]);if(prev[n]===n)break;}path.reverse();MAP.roads.push(path);for(const [x,z] of path)for(const n of mapCells(x+.5,z+.5,2,2)){MAP.roadMask[n]=1;tile[n]=DIRT;solid[n]=0;}}
- // 模板入口至中心保留两格主通道；魏军大营闭门仍保留碰撞，破坏后打开。
- for(const s of MAP.sites)for(let i=0;i<=s.r;i++){const p=mapPos(s,0,i);for(const n of mapCells(p[0]+.5,p[1]+.5,2,2)){if(!MAP.hard[n]){MAP.roadMask[n]=1;tile[n]=DIRT;solid[n]=0;}}}
+function planRoads(trees,rocks){const nodes=[MAP.spawn,...MAP.exits,...MAP.sites.map(s=>mapPos(s,0,s.kind==='fort'?12:s.r-1))].map(roadAnchor),done=new Set([0]),N=MW*MH;while(done.size<nodes.length){const prev=new Int32Array(N).fill(-1),q=new Int32Array(N);let h=0,t=0;for(const i of done){const [x,z]=nodes[i],n=z*MW+x;prev[n]=n;q[t++]=n;}let end=-1,target=-1;const goals=new Map(nodes.map(([x,z],i)=>[z*MW+x,i]).filter(([,i])=>!done.has(i)));while(h<t&&end<0){const n=q[h++];if(goals.has(n)){end=n;target=goals.get(n);break;}const x=n%MW,z=n/MW|0;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=z+dz,k=b*MW+a;if(roadFits(a,b)&&prev[k]<0){prev[k]=n;q[t++]=k;}}}if(end<0)break;done.add(target);const path=[];for(let n=end;;n=prev[n]){path.push([n%MW+.5,(n/MW|0)+.5]);if(prev[n]===n)break;}path.reverse();MAP.roads.push(path);for(const [x,z] of path)for(const n of mapCells(x+.5,z+.5,6,6)){if(MAP.hard[n])continue;MAP.roadMask[n]=1;solid[n]=0;}for(const [x,z] of path)for(const n of mapCells(x+.5,z+.5,4,4))if(!MAP.hard[n])tile[n]=DIRT;}
+ // 模板入口至中心保留两格主通道；黄巾大营闭门仍保留碰撞，破坏后打开。
+ for(const s of MAP.sites)for(let i=0;i<=s.r;i++){const p=mapPos(s,0,i);for(const n of mapCells(p[0]+.5,p[1]+.5,4,4)){if(!MAP.hard[n]){MAP.roadMask[n]=1;tile[n]=DIRT;solid[n]=0;}}}
  for(let i=trees.length-1;i>=0;i--)if(MAP.roadMask[trees[i][1]*MW+trees[i][0]])trees.splice(i,1);for(let i=rocks.length-1;i>=0;i--)if(MAP.roadMask[rocks[i][1]*MW+rocks[i][0]])rocks.splice(i,1);}
 const WALL_AX={wall_v:42,wall_v2:42,wall_v_broken:42,gate_v:33,gate_v_open:33,corner_tl:35,corner_tr:110,corner_bl:44,corner_br:117};
 const _wa=new THREE.Vector3(),_wb=new THREE.Vector3();
 function wallTilt(){if(MODE!=='wild'||!MAP.walls)return;const asp=innerWidth/innerHeight;for(const w of MAP.walls){if(!w.s||WALL_AX[w.name.replace(/_open|_broken/,'')]==null&&!w.vertical)continue;if(!w.vertical&&!w.corner)continue;_wa.set(w.x,0,w.z-1).project(camera);_wb.set(w.x,0,w.z+1).project(camera);const dx=(_wb.x-_wa.x)*asp,dy=_wb.y-_wa.y;w.s.material.rotation=Math.atan2(dx,-dy);}}
 function setWallTex(w,n){const f=PROP[n]?.[0];if(!f||!w.s)return;w.s.material.map=f.t;if(WALL_AX[n]!=null){w.s.scale.set(w.h*f.w/f.h,w.h,1);w.s.center.set(WALL_AX[n]/f.w,0);}}
-function mapProp(n,x,z,h,y=0,width=null){const f=PROP[n]?.[0];if(!f)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:f.t,color:'#c4ccd8',transparent:true,alphaTest:.1}));s.center.set(.5,0);s.scale.set(width??h*f.w/f.h,h,1);s.position.set(x,y,z);world.add(s);if(h>1.5)OCC.push({s,x,z,w:s.scale.x,h,o:1});return s;}
+function mapProp(n,x,z,h,y=0,width=null){const f=(BATTLE_PROP[n]||PROP[n])?.[0];if(!f)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:f.t,color:'#c4ccd8',transparent:true,alphaTest:.1}));s.center.set(.5,0);s.scale.set(width??h*f.w/f.h,h,1);s.position.set(x,y,z);world.add(s);if(h>1.5)OCC.push({s,x,z,w:s.scale.x,h,o:1});return s;}
 function renderSites(){for(const e of MAP.decor)e.s=mapProp(e.n,e.x,e.z,e.h);for(const w of MAP.walls){const width=w.gate?(w.vertical?1.25:4.15):w.corner?2.05:w.vertical?1.2:2.18,h=w.gate?(w.vertical?3.6:2.25):w.corner?2.6:w.vertical?3.15:1.68;w.s=mapProp(w.name,w.x,w.z,h,0,width);w.h=h;setWallTex(w,w.name);}
- for(const s of MAP.sites)if(s.kind==='ruin'){for(let z=-3;z<=3;z+=2)for(let x=-3;x<=3;x+=2){const n=Math.random()<.15?'r_rune':'r_tile',f=PROP[n][0],p=mapPos(s,x,z),m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:f.t,transparent:true,depthWrite:false,color:'#c4ccd8'}));m.rotation.x=-Math.PI/2;m.rotation.z=-s.rot*Math.PI/2;m.position.set(p[0],.035,p[1]);world.add(m);}}
+ // 废弃营垒沿用普通地表，不再铺魔法符文和西式遗迹地砖。
 }
 function breakMapWalls(x,z,r,o={}){if(MODE!=='wild'||!(o.stage>=2))return;let changed=false;for(const w of MAP.walls){if(w.broken||Math.hypot(w.x-x,w.z-z)>r+(w.gate?1.6:1))continue;if(w.hitCd>S.t)continue;w.hitCd=S.t+.25;w.hp=(w.hp??3)-(o.stage>=3?3:1);if(w.hp>0){treeDust(w.x,w.z);continue;}w.broken=true;const n=w.gate?(w.vertical?'gate_v_open':'gate_h_open'):(w.vertical?'wall_v_broken':'wall_h_broken');setWallTex(w,n);treeDust(w.x,w.z);changed=true;}
  if(changed){const touched=new Set(MAP.walls.flatMap(w=>w.cells));for(const n of touched)solid[n]=MAP.hard[n]=0;for(const w of MAP.walls)if(!w.broken)for(const n of w.cells)solid[n]=MAP.hard[n]=1;flowT=0;}}
@@ -304,6 +307,11 @@ function toggleSiteBounds(){MAP.showBounds=!MAP.showBounds;if(!MAP.bounds){MAP.b
 /* ============ 荒野地图：区域与据点生成 ============ */
 let MODE='camp',MW=36,MH=36;const WILD_N=84,CAMP_N=36,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
 let WMASK,OCC=[],FIREA=[],WATERM=null,PORTAL=null;let tile,solid,world,groundTex,groundCtx;const camps=[],fires=[],ruins=[];
+function paintBattlefieldTracks(g){
+  g.save();g.globalAlpha=.22;g.strokeStyle='#5d4034';g.lineWidth=1;
+  for(const path of MAP.roads)for(const side of [-1,1]){g.beginPath();for(let i=0;i<path.length;i++){const p=path[i],q=path[Math.min(path.length-1,i+1)],a=path[Math.max(0,i-1)],dx=q[0]-a[0],dz=q[1]-a[1],d=Math.hypot(dx,dz)||1,x=(p[0]-dz/d*.32*side)*GT,y=(p[1]+dx/d*.32*side)*GT;if(i)g.lineTo(x,y);else g.moveTo(x,y);}g.stroke();}
+  g.globalAlpha=.35;g.fillStyle='#c2a15f';for(let i=0;i<55;i++){const x=RI(3,MW-4),z=RI(3,MH-4);if(tile[z*MW+x]!==DIRT||solid[z*MW+x])continue;for(let k=0;k<4;k++)g.fillRect(x*GT+RI(-3,3),z*GT+RI(-3,3),RI(2,4),1);}g.restore();
+}
 function buildWorld(){
   if(world)scene.remove(world);world=new THREE.Group();scene.add(world);camps.length=0;fires.length=0;ruins.length=0;OCC.length=0;WILD_TREES.length=0;TREE_PARTS.forEach(p=>scene.remove(p.s));TREE_PARTS.length=0;
   tile=new Uint8Array(MW*MH);solid=new Uint8Array(MW*MH);
@@ -313,7 +321,7 @@ function buildWorld(){
   planWild(set,trees,rocks);
   }
   // 地面贴图
-  const TN=['grass','dirt',null,'gravel','moss'];WMASK=new Uint8Array(MW*GT*MH*GT);
+  const groundData=MODE==='wild'?BATTLE_TXD:TXD,TN=['grass','dirt',null,'gravel','moss'];WMASK=new Uint8Array(MW*GT*MH*GT);
   groundTex=tex(MW*GT,MH*GT,(g,W,H)=>{
     if(!TXD.grass){for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)fr(g,x*GT,y*GT,GT,GT,['#4a6234','#6a5440','#2e5a7a','#7a766a','#2e4a2a'][tile[y*MW+x]]);return;}
     const id=g.createImageData(W,H),o=id.data,hs=(x,y)=>{const v=Math.sin(x*12.9898+y*78.233)*43758.5453;return v-Math.floor(v);};
@@ -323,8 +331,8 @@ function buildWorld(){
       const t=tile[ty*MW+tx],i=(py*W+px)*4;
       if(t===WATER&&PROP){WMASK[py*W+px]=1;}
       if(t===WATER){const w=hs(px>>2,py>>3)<.08;o[i]=w?60:34;o[i+1]=w?110:72;o[i+2]=w?150:110;o[i+3]=255;continue;}
-      const T=TXD[TN[t]]||TXD.grass,k=((py%T.h)*T.w+(px%T.w))*4;o[i]=T.d[k];o[i+1]=T.d[k+1];o[i+2]=T.d[k+2];o[i+3]=255;}
-    g.putImageData(id,0,0);});
+      const T=groundData[TN[t]]||groundData.grass,k=((py%T.h)*T.w+(px%T.w))*4;o[i]=T.d[k];o[i+1]=T.d[k+1];o[i+2]=T.d[k+2];o[i+3]=255;}
+    g.putImageData(id,0,0);if(MODE==='wild')paintBattlefieldTracks(g);});
   groundCtx=groundTex.image.getContext('2d');
   const gm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),LAM({map:groundTex}));gm.rotation.x=-Math.PI/2;gm.position.set(MW/2,0,MH/2);gm.receiveShadow=true;world.add(gm);
   // 树
@@ -339,7 +347,7 @@ function buildWorld(){
     if(pine){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.8,5),trunkM);t.position.set(X,.4,Z);t.castShadow=true;world.add(t);const hh=R(2.4,3.6);for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-k*.3,hh*.45,7),shM);c.position.set(X,.8+k*hh*.24+hh*.2,Z);c.castShadow=true;world.add(c);}leafSpr('leaf_pine',X,.5,Z,hh*.95,tn);continue;}
     const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1.3,5),trunkM);t.position.set(X,.65,Z);t.castShadow=true;world.add(t);const rr=R(1,1.35),l=new THREE.Mesh(new THREE.IcosahedronGeometry(rr,0),shM);l.position.set(X,1.95,Z);l.castShadow=true;world.add(l);leafSpr('leaf_round',X,1.0,Z,rr*2.4,tn);}
   // 灌木、树桩、倒木（装饰，不挡路）；遗迹旁的枯树
-  for(let i=0;i<(MODE==='camp'?14:200);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(MODE==='wild'&&(MAP.roadMask[y*MW+x]||MAP.reserved[y*MW+x]))continue;if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
+  for(let i=0;i<(MODE==='camp'?14:65);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(MODE==='wild'&&(MAP.roadMask[y*MW+x]||MAP.reserved[y*MW+x]))continue;if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
     if(!PROP){leafSpr('leaf_bush',X,0,Z,R(.9,1.3),'#b0bccc');continue;}const r=Math.random(),n=r<.7?'bush':r<.85?'stump':'log';treeSpr(n,X,Z,{bush:R(.8,1.1),stump:.7,log:.75}[n],'#b0bccc');}
   if(MODE!=='wild'&&PROP)for(const [cx,cy] of ruins)for(let k=0;k<2;k++){const x=cx+RI(-7,7),y=cy+RI(-7,7);if(x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER){solid[y*MW+x]=1;treeSpr('tree_dead',x+.5,y+.5,R(3.6,4.4),'#b8c0cc');caster(new THREE.CylinderGeometry(.2,.3,3,5),x+.5,1.5,y+.5);}}
   // 岩石、石柱、残墙、卧龙岗：有像素素材就用贴片，原几何体只投影子
@@ -362,7 +370,7 @@ function buildWorld(){
     for(const t of PROP.water)t.t.repeat.set(MW/4,MH/4);
     WATERM=new THREE.MeshLambertMaterial({map:PROP.water[0].t,alphaMap:am,transparent:true,depthWrite:false});const wm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),WATERM);wm.rotation.x=-Math.PI/2;wm.position.set(MW/2,.02,MH/2);wm.receiveShadow=true;world.add(wm);
     for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++){const t=tile[y*MW+x];
-      if(t===ROCKY&&!solid[y*MW+x]&&(MODE!=='wild'||!MAP.reserved[y*MW+x]&&!MAP.roadMask[y*MW+x])&&Math.random()<.08)SP2(PICK(['reeds','reeds','wrock']),x+R(.2,.8),y+R(.2,.8),R(.8,1.2),{noOcc:1});
+      if(t===ROCKY&&!solid[y*MW+x]&&(MODE!=='wild'||!MAP.reserved[y*MW+x]&&!MAP.roadMask[y*MW+x])&&Math.random()<(MODE==='wild'?.015:.08))SP2(PICK(['reeds','reeds','wrock']),x+R(.2,.8),y+R(.2,.8),R(.8,1.2),{noOcc:1});
       else if(t===WATER&&Math.random()<.07)SP2('lily',x+.5,y+.5,.55,{noOcc:1});
       else if(t===MOSS&&!solid[y*MW+x]&&Math.random()<.025)SP2('mush',x+R(.2,.8),y+R(.2,.8),.55,{noOcc:1});}}
   // 宝箱：卧龙岗 2–3 个，遗迹中心 1 个大的
@@ -1091,7 +1099,7 @@ function flowDir(z){const cx=z.x|0,cy=z.z|0;if(cx<1||cy<1||cx>=MW-1||cy>=MH-1)re
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const n=c+dy*MW+dx;if(cellBlocked(n))continue;if(dx&&dy&&(cellBlocked(c+dx)||cellBlocked(c+dy*MW)))continue;const v=FLOW[n]+(dx&&dy?4:0);if(v<best){best=v;bx=dx;by=dy;}}
   if(!bx&&!by)return null;const tx=cx+bx+.5,tz=cy+by+.5,l=Math.hypot(tx-z.x,tz-z.z)||1;return [(tx-z.x)/l,(tz-z.z)/l];}
 function wakeOne(z){if(z.hp<=0||z.npc)return;if(z.st!=='chase'){z.alertT=.8;z.stuckT=0;}z.wakeAt=null;z.st='chase';z.lx=P.x;z.lz=P.z;}
-function openFortGates(){const f=MAP.fort;if(!f||f.gatesOpen)return;f.gatesOpen=true;let ch=false;for(const w of MAP.walls)if(w.site===f&&w.gate&&!w.broken){w.broken=true;setWallTex(w,w.vertical?'gate_v_open':'gate_h_open');treeDust(w.x,w.z);ch=true;}if(ch){for(const n of new Set(MAP.walls.flatMap(w=>w.cells)))solid[n]=MAP.hard[n]=0;for(const w of MAP.walls)if(!w.broken)for(const n of w.cells)solid[n]=MAP.hard[n]=1;flowT=0;}if(typeof say==='function')say('魏军大营大门打开了！');}
+function openFortGates(){const f=MAP.fort;if(!f||f.gatesOpen)return;f.gatesOpen=true;let ch=false;for(const w of MAP.walls)if(w.site===f&&w.gate&&!w.broken){w.broken=true;setWallTex(w,w.vertical?'gate_v_open':'gate_h_open');treeDust(w.x,w.z);ch=true;}if(ch){for(const n of new Set(MAP.walls.flatMap(w=>w.cells)))solid[n]=MAP.hard[n]=0;for(const w of MAP.walls)if(!w.broken)for(const n of w.cells)solid[n]=MAP.hard[n]=1;flowT=0;}if(typeof say==='function')say('黄巾大营大门打开了！');}
 function alertCamp(id,first){if(MAP.fort&&id===MAP.fort.campId)openFortGates();for(const e of Z)if(e.hp>0&&e.campId===id&&e.st!=='chase'&&e.wakeAt==null)e.wakeAt=S.t+R(.3,.8);if(first)wakeOne(first);}
 function alertZ(z,hit=false){if(z.hp<=0)return;if(z.campId!=null){alertCamp(z.campId,hit?z:null);if(!hit)return;}if(z.wakeAt==null||hit)wakeOne(z);}
 function seesPlayer(z,d){const base={rest:3,work:5,guard:9,patrol:7,wander:7}[z.role]||7,range=base*(isNight()?.7:1.1);if(d>range)return false;if(z.tower)return true;const steps=Math.ceil(d*3);for(let i=1;i<steps;i++)if(solidAt(z.x+(P.x-z.x)*i/steps,z.z+(P.z-z.z)*i/steps))return false;return true;}
@@ -1519,7 +1527,7 @@ function draw(dt){
 
 /* ===== [十分钟节奏] 配置、撤离、事件、暴走、Boss、小地图 ===== */
 // 事件美术统一入口；props2 尚未就绪时回退旧素材占位。
-const RUN_ART={wood:{prop:'chest_wood',fallback:'chest',color:'#ffffff',h:.9},iron:{prop:'chest_iron',fallback:'chest',color:'#ffffff',h:1.1},gold:{prop:'chest_gold',fallback:'chest',color:'#ffffff',h:1.25},forbidden:{prop:'chest_forbid',fallback:'chest',color:'#ffffff',h:1.45},blood:{prop:'bloodaltar',fallback:'stele',color:'#ffffff',h:2.1},bell:{prop:'bell',fallback:'tower',color:'#ffffff',h:3.2}};
+const RUN_ART={wood:{prop:'chest_wood',fallback:'chest',color:'#ffffff',h:.9},iron:{prop:'chest_iron',fallback:'chest',color:'#ffffff',h:1.1},gold:{prop:'chest_gold',fallback:'chest',color:'#ffffff',h:1.25},forbidden:{prop:'chest_forbid',fallback:'chest',color:'#ffffff',h:1.45},blood:{prop:'g_banner',fallback:'stele',color:'#ffffff',h:2.7},bell:{prop:'gwatch',fallback:'tower',color:'#ffffff',h:3.2}};
 const BOUNTY_POOL=[{id:'elite',n:'击杀 3 只精英',max:3,reward:45},{id:'burnt',n:'烧毁 10 棵树',max:10,reward:35},{id:'clean',n:'无伤清空一个卧龙岗',max:1,reward:50},{id:'gold',n:'打开 1 个金箱',max:1,reward:30},{id:'early',n:'6 分钟前撤离',max:1,reward:35},{id:'kills',n:'击杀 100 只怪',max:100,reward:50}];
 const RUN={exits:[],rages:[],bells:[],marks:[],warnings:[],fog:null,boss:null,merchant:null,stats:null};
 let runPanel=null,mapLarge=false,mapT=0;
@@ -1527,12 +1535,12 @@ const mapStyle=document.createElement('style');mapStyle.textContent=`#minimap{po
 const mapCanvas=document.createElement('canvas');mapCanvas.id='minimap';mapCanvas.width=mapCanvas.height=288;mapCanvas.title='地图 · M 放大/关闭（手机点击）';document.body.appendChild(mapCanvas);mapCanvas.onclick=()=>{mapLarge=!mapLarge;mapCanvas.classList.toggle('large',mapLarge);};
 const mapCaption=document.createElement('div');mapCaption.id='mapCaption';mapCaption.textContent='小地图 · M 放大';mapCaption.style.cssText='position:absolute;right:12px;top:82px;z-index:4;font-size:11px;color:#d3dbcc;text-shadow:1px 1px #000;pointer-events:none';document.body.appendChild(mapCaption);
 for(const id of ['bounties','runStatus']){const e=document.createElement('div');e.id=id;document.body.appendChild(e);}
-function runProp(kind,x,z){const a=RUN_ART[kind],fr=(PROP[a.prop]||PROP[a.fallback])[0],sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,color:a.color,transparent:true,alphaTest:.1}));sp.center.set(.5,0);sp.scale.set(a.h*fr.w/fr.h,a.h,1);sp.position.set(x,0,z);world.add(sp);return sp;}
+function runProp(kind,x,z){const a=RUN_ART[kind],fr=(BATTLE_PROP[a.prop]||PROP[a.prop]||PROP[a.fallback])[0],sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,color:a.color,transparent:true,alphaTest:.1}));sp.center.set(.5,0);sp.scale.set(a.h*fr.w/fr.h,a.h,1);sp.position.set(x,0,z);world.add(sp);return sp;}
 function clearRun(){for(const q of RUN.warnings){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}RUN.exits=[];RUN.rages=[];RUN.bells=[];RUN.marks=[];RUN.warnings=[];RUN.boss=null;RUN.merchant=null;RUN.blood=null;RUN.stats=null;RUN.fog=null;RUN.eventDone=false;RUN.bossDone=false;RUN.overtime=false;RUN.spawn=0;mapT=0;mapLarge=false;mapCanvas.classList.remove('large');closeRunPanel();}
 function farPoint(from=[],dist=20){for(let k=0;k<350;k++){const x=R(5,MW-5),z=R(5,MH-5);if(Math.hypot(x-P.x,z-P.z)<12||from.some(p=>Math.hypot(x-p.x,z-p.z)<dist)||hitWall(x,z,1.8))continue;return [x,z];}return freeNear(MW-6,MH-6,5)||[MW/2,MH/2];}
 function initRun(){clearRun();RUN.fog=new Uint8Array(MW*MH);RUN.stats={elite:0,burnt:0,clean:0,gold:0,kills:0};RUN.bounties=shuffleArr(BOUNTY_POOL).slice(0,2);RUN.hurtCamps=new Set();RUN.cleared=new Set();RUN.hp=P.hp;RUN.exits.push({x:EX.x,z:EX.z,open:true,at:0,beam:EX.beam,portal:PORTAL});
  for(const at of [300,480]){const [x,z]=MAP.exits[at===300?1:2],beam=EX.beam.clone(),portal=PORTAL?.clone();beam.material=EX.beam.material.clone();beam.position.set(x,7,z);beam.visible=false;world.add(beam);if(portal){portal.material=PORTAL.material.clone();portal.position.set(x,.05,z);portal.visible=false;world.add(portal);}RUN.exits.push({x,z,at,open:false,beam,portal});}
- // 分级宝箱随危险圈与模板布置；魏军大营大帐内固定金箱，禁忌箱也在中心。
+ // 分级宝箱随危险圈与模板布置；黄巾大营大帐内固定金箱，禁忌箱也在中心。
  let goldLeft=RI(2,3)-1;for(const site of MAP.sites){const kind=site.kind;if(kind==='fort'){const q=mapPos(site,0,-4);addRunChest(...q,'gold');const f=mapPos(site,2,7);addRunChest(...f,'forbidden');}else if(kind==='large'){const q=mapPos(site,0,0),gold=goldLeft>0;if(gold)goldLeft--;addRunChest(...q,gold?'gold':'iron');}else if(['small','lumber','mine','ruin'].includes(kind)){const q=mapPos(site,1,2);if(!hitWall(...q,.3))addRunChest(...q,kind==='small'?'wood':mapDanger(...q)>.25?'iron':'wood');}}
  const [bx,bz]=farPoint([],25);RUN.blood={x:bx,z:bz,s:runProp('blood',bx,bz),used:false,active:false,left:45,out:0,wave:0};
  for(const [x,z] of shuffleArr(MAP.sites.filter(s=>s.kind==='large').map(s=>[s.x-.5,s.z-.5])).slice(0,RI(2,3))){const q=freeNear(x+3,z,3);if(!q)continue;const b={x:q[0],z:q[1],s:runProp('bell',...q),hits:0,casts:new Set(),rung:false};b.guard=mkGob('gob_horn',q[0]+1,q[1],{campId:camps.findIndex(c=>c[0]===x&&c[1]===z)});b.guard.bell=b;RUN.bells.push(b);}
@@ -1540,12 +1548,12 @@ function initRun(){clearRun();RUN.fog=new Uint8Array(MW*MH);RUN.stats={elite:0,b
 function setChestTier(c,tier){c.tier=tier;c.big=tier!=='wood';if(!c.spr)return;const a=RUN_ART[tier],fr=(PROP[a.prop]||PROP[a.fallback])[0];c.k=a.h;c.spr.material.map=fr.t;c.spr.material.color.set(a.color);c.spr.scale.set(a.h*fr.w/fr.h,a.h,1);if(tier==='gold'||tier==='forbidden'){const light=new THREE.PointLight(a.color,4,8,2);light.position.set(c.x,1.3,c.z);world.add(light);c.glow=light;}}
 function addRunChest(x,z,tier){const a=RUN_ART[tier],c={x,z,tier,big:tier!=='wood',spr:runProp(tier,x,z),k:a.h,p:0,open:false};CH.push(c);if(tier==='gold'||tier==='forbidden'){c.glow=new THREE.PointLight(a.color,4,9,2);c.glow.position.set(x,1.3,z);world.add(c.glow);}return c;}
 function openExit(e){if(e.open)return;e.open=true;e.beam.visible=true;if(e.portal)e.portal.visible=true;AUDIO.sfx('extract_start');say('新的撤离点已开启 · 查看小地图');}
-function startRage(source,seconds,local=null){const until=seconds===Infinity?Infinity:S.t+seconds,old=RUN.rages.find(r=>r.source===source);if(old){old.until=Math.max(old.until,until);return;}const r={source,until,local};if(local)r.members=new Set(Z.filter(z=>z.hp>0&&!z.npc&&Math.hypot(z.x-local.x,z.z-local.z)<=local.r));RUN.rages.push(r);S.rage=RUN.rages.some(e=>!e.local)?1:0;for(const z of Z)if(z.hp>0&&!z.npc&&(!local||r.members.has(z)))wakeOne(z);AUDIO.sfx('rage_alarm');AUDIO.sfx('wave_horn');say(local?'警钟响起！附近卧龙岗暴走 40 秒':'敌军暴走！');}
+function startRage(source,seconds,local=null){const until=seconds===Infinity?Infinity:S.t+seconds,old=RUN.rages.find(r=>r.source===source);if(old){old.until=Math.max(old.until,until);return;}const r={source,until,local};if(local)r.members=new Set(Z.filter(z=>z.hp>0&&!z.npc&&Math.hypot(z.x-local.x,z.z-local.z)<=local.r));RUN.rages.push(r);S.rage=RUN.rages.some(e=>!e.local)?1:0;for(const z of Z)if(z.hp>0&&!z.npc&&(!local||r.members.has(z)))wakeOne(z);AUDIO.sfx('rage_alarm');AUDIO.sfx('wave_horn');say(local?'警钟响起！附近敌营暴走 40 秒':'敌军暴走！');}
 function isRaging(z){return MODE==='wild'&&RUN.rages.some(r=>!r.local||r.members.has(z));}
 function edgeWave(count){const side=RI(0,3),v=R(4,MW-4),x=side===0?2.6:side===1?MW-2.6:v,z=side===2?2.6:side===3?MH-2.6:v;for(let i=0;i<count&&Z.filter(e=>e.hp>0).length<340;i++){const p=freeNear(x,z,2);if(p)mkGob(pickK(Math.min(1,S.t/600)),...p,{st:'chase'});}}
 function notePlayerHit(){if(!RUN.hurtCamps)return;for(let id=0;id<camps.length;id++)if(Z.some(z=>z.hp>0&&z.campId===id&&(z.st==='chase'||Math.hypot(z.x-P.x,z.z-P.z)<12)))RUN.hurtCamps.add(id);}
 function playerDamage(n){if(P.inv>0||P.hp<=0)return;notePlayerHit();P.hp-=n*(S.curseUntil>S.t?1.3:1)*(1+(P.g.dmgTaken||0));P.inv=.4;P.hurtT=.25;P.recall=null;AUDIO.sfx('rin_hurt');if(P.hp<=0)over();}
-function runKill(z){if(MODE!=='wild'||!RUN.stats)return;RUN.stats.kills++;if(z.elite||z.big||['gob_chief','gob_paladin'].includes(z.k))RUN.stats.elite++;if(z.campId!=null&&!RUN.cleared.has(z.campId)&&!Z.some(e=>e!==z&&e.campId===z.campId&&e.hp>0)){RUN.cleared.add(z.campId);if(!RUN.hurtCamps.has(z.campId))RUN.stats.clean++;say('卧龙岗已清空');}
+function runKill(z){if(MODE!=='wild'||!RUN.stats)return;RUN.stats.kills++;if(z.elite||z.big||['gob_chief','gob_paladin'].includes(z.k))RUN.stats.elite++;if(z.campId!=null&&!RUN.cleared.has(z.campId)&&!Z.some(e=>e!==z&&e.campId===z.campId&&e.hp>0)){RUN.cleared.add(z.campId);if(!RUN.hurtCamps.has(z.campId))RUN.stats.clean++;say('敌营已清空');}
  if(z.treasure)for(let i=0;i<8;i++)dropGem(z.x,z.z,12);
  if(z.boss){RUN.boss=null;removeWarning(z.action?.w);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,color:'#d9aaff',transparent:true}));sp.center.set(.5,0);sp.scale.set(.9,1.2,1);sp.position.set(z.x,.2,z.z);scene.add(sp);DROPS.push({x:z.x,z:z.z,t:600,s:sp,towerShard:true,h:.2,vh:0,vx:0,vz:0,age:0});say('南蛮统领倒下！塔之碎片已掉落');RUN.marks.push({x:z.x,z:z.z,type:'shard'});}}
 function finishBounties(){if(MODE!=='wild'||!RUN.stats)return;let n=0;for(const b of RUN.bounties){const done=b.id==='early'?S.t<360:RUN.stats[b.id]>=b.max;if(done)n+=b.reward;}P.bag+=n;S.bountyReward=n;}
@@ -1581,7 +1589,7 @@ function tickRun(dt){if(!RUN.stats)return;tickRuinSpawns();for(const e of RUN.ex
  const old=RUN.rages.length;RUN.rages=RUN.rages.filter(r=>r.until>S.t);S.rage=RUN.rages.some(r=>!r.local)?1:0;if(old!==RUN.rages.length){for(const z of Z)if(z.hp>0&&z.st==='chase'&&!isRaging(z)){z.st='search';z.searchT=8;z.lx=z.wx=P.x;z.lz=z.wz=P.z;}say('暴走结束');}
  for(const z of Z){if(S.curseUntil>S.t&&z.hp>0&&!z.npc&&!z.cursed){z.hp*=1.3;z.mhp*=1.3;z.cursed=true;}else if(!(S.curseUntil>S.t)&&z.cursed){z.hp/=1.3;z.mhp/=1.3;z.cursed=false;}if(isRaging(z)&&z.hp>0&&!z.npc&&!z.boss&&!z.treasure)wakeOne(z);}
  if(S.rage&&(RUN.spawn-=dt)<=0){RUN.spawn=4;edgeWave(Math.min(14,4+(S.t/60|0)));}if(RUN.rages.length&&(RUN.drum=(RUN.drum||0)-dt)<=0){RUN.drum=3;AUDIO.sfx('wave_horn');}
- const b=RUN.blood;if(b&&PROP.bloodaltar)b.s.material.map=PROP.bloodaltar[(S.t*6|0)%PROP.bloodaltar.length].t;for(const bell of RUN.bells)if(bell.rung&&bell.hits<3&&PROP.bell_ring)bell.s.material.map=PROP.bell_ring[0].t;if(b?.active){b.left-=dt;b.out=Math.hypot(P.x-b.x,P.z-b.z)>4?b.out+dt:0;if((b.wave-=dt)<=0){b.wave=6;edgeWave(Math.min(15,4+Math.floor((45-b.left)/6)*2));}if(b.out>3||b.left<=0){b.active=false;b.used=true;removeWarning(b.ring);RUN.rages=RUN.rages.filter(r=>r.source!=='blood');if(b.out>3)say('血月试炼失败：离开圈超过 3 秒');else chooseEpic();}}
+ const b=RUN.blood;if(b)b.s.material.opacity=b.used?.45:1;for(const bell of RUN.bells)bell.s.material.color.set(bell.rung?'#ffd27a':'#ffffff');if(b?.active){b.left-=dt;b.out=Math.hypot(P.x-b.x,P.z-b.z)>4?b.out+dt:0;if((b.wave-=dt)<=0){b.wave=6;edgeWave(Math.min(15,4+Math.floor((45-b.left)/6)*2));}if(b.out>3||b.left<=0){b.active=false;b.used=true;removeWarning(b.ring);RUN.rages=RUN.rages.filter(r=>r.source!=='blood');if(b.out>3)say('血月试炼失败：离开圈超过 3 秒');else chooseEpic();}}
  if(RUN.merchant&&S.t>=RUN.merchant.until&&!RUN.merchant.g.gone){RUN.merchant.g.gone=true;RUN.merchant.g.hp=0;RUN.merchant.g.dieT=3;dropActor(RUN.merchant.g.a);say('流浪商人离开了');}
  for(const w of [...RUN.warnings]){w.t+=dt;w.m.material.opacity=.5+Math.sin(S.t*10)*.18;if(w.expire&&w.t>w.T)removeWarning(w);}
  if(P.hp<RUN.hp)notePlayerHit();RUN.hp=P.hp;
@@ -1607,7 +1615,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('成长',btn('learnall','学会全部元素和法术')+btn('tower3','塔升到 3 阶')+btn('towerdown','塔降 1 阶')+btn('shards','塔之碎片 +2')+btn('maxups','强化全满'))+
     row('资源',btn('gem','军粮 +500')+btn('cu','+500 钱')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('event5','跳到 5 分钟事件')+btn('boss','召唤 Boss')+btn('rage60','触发暴走 60 秒')+btn('exits','开全部撤离点')+btn('reveal','点亮小地图')+btn('hunt','召唤追猎队')+btn('ignite','点燃附近的树')+btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
-    row('传送',btn('tpfort','传送到魏军大营')+btn('tpruin','传送到最近的废墟')+btn('sitebounds','显示据点范围')+btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近卧龙岗')+btn('tpch','最近宝箱'))+
+    row('传送',btn('tpfort','传送到黄巾大营')+btn('tpruin','传送到最近的废墟')+btn('sitebounds','显示据点范围')+btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近敌营')+btn('tpch','最近宝箱'))+
     row('其他',btn('edge','描边 开/关')+btn('resetsave','重置存档'))+'</div><div id="dbgfps" style="color:#807060"></div>';
   {const h=box.querySelector('#dbgh'),bd=box.querySelector('#dbgb');let dr=null,moved=false;try{const sv=JSON.parse(localStorage.getItem('ac_dbg')||'null');if(sv){box.style.left=sv.x+'px';box.style.top=sv.y+'px';if(sv.c)bd.style.display='none';}}catch(e){}
    const save=()=>{try{localStorage.setItem('ac_dbg',JSON.stringify({x:box.offsetLeft,y:box.offsetTop,c:bd.style.display==='none'}));}catch(e){}};
