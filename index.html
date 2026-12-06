@@ -214,6 +214,7 @@ const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_arche
 const YELLOW_MAP={goblin:'yellow_blade',gob_blade:'yellow_blade',gob_boar:'yellow_blade',gob_shield:'yellow_blade',gob_kid:'yellow_spear',gob_wolf:'yellow_spear',wolf_free:'yellow_spear',skeleton:'yellow_spear',gob_ghost:'yellow_spear',gob_archer:'yellow_archer',gob_thrower:'yellow_archer',gob_horn:'yellow_archer',gob_mage:'yellow_mage',gob_chief:'yellow_mage',gob_paladin:'yellow_blade',gob_thief:'yellow_blade'};
 const soldierKind=z=>z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
 const densityCount=n=>Math.max(1,Math.round(n*.4));
+const BOSS_ART={},BOSS_FACES={};
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
 function imgTex(n,rep){const im=TXI[n];if(!im)return null;const t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;}
 async function loadArt(){
@@ -225,8 +226,16 @@ async function loadArt(){
   const SD={};for(const k in sj){SD[k]={};const u=1.65/sj[k].idle0[3];for(const n in sj[k]){const [x,y,w,h,ax,ay]=sj[k][n];SD[k][n]={t:crop(si,x,y,w,h),w,h,ax,ay,u};}}
   for(const k of SOLDIER_KEYS)GOB[k]=SD[MAPK[k]||'wei_sword'];
   FXA.arrow=[SD.wei_archer.arrow.t];
-  {const [im,data]=await Promise.all([loadImg('art/sanguo/yellow/soldiers.png'),getJSON('art/sanguo/yellow/soldiers.json')]);if(!im||!data)throw new Error('黄巾兵图集载入失败');for(const k in data){GOB[k]={};const u=1.65/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
+  {const [im,data]=await Promise.all([loadImg('art/sanguo/yellow/soldiers.png'),getJSON('art/sanguo/yellow/soldiers.json')]);if(!im||!data)throw new Error('黄巾兵图集载入失败');for(const k in data){if(k==='zhangjiao')continue;GOB[k]={};const u=1.65/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
 
+  await Promise.all(['guanhai','zhangliang','zhangjiao','menghuo','zhurong','wutugu'].map(async id=>{
+    const [im,data]=await Promise.all([loadImg(`art/sanguo/boss/${id}.png`),getJSON(`art/sanguo/boss/${id}.json`)]);
+    if(!im||!data)throw new Error(id+' Boss 图集载入失败');
+    const frames={},u=1.9/data.idle0[3];
+    for(const [n,[x,y,w,h,ax,ay]] of Object.entries(data))frames[n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};
+    frames.windup=frames.windup0;frames.strike=frames.strike0;
+    BOSS_ART[id]=frames;BOSS_FACES[id]=frames.face.t.image.toDataURL();
+  }));
   for(const n of ['arcane_orb','arcane_burst','ice_shard','frost_nova','ice_break','thunder_bolt','chain_lightning','electric_field','fireball','fire_impact','fire_ground']){const im=await loadImg(`art/fx/player/staff/${n}.png`);FXA[n]=[0,1,2,3].map(i=>crop(im,i*64,0,64,64));}
   for(const n of ['arcane_orb','arcane_burst','ice_shard','frost_nova','ice_break','thunder_bolt','chain_lightning','electric_field'])FXA[n]=FXA[n].map(t=>{
     const c=t.image,g=c.getContext('2d'),im=g.getImageData(0,0,c.width,c.height),rgb=n.startsWith('ice')||n==='frost_nova'?[220,195,255]:n.startsWith('arcane')?[255,232,170]:[210,255,247];
@@ -1084,18 +1093,18 @@ const ENDLESS_CFG={
   rattanFireNormalSec:4
 };
 const MAP_DEFS={
-  yellow:{id:'yellow',n:'黄巾战场',mobs:['yellow_blade','yellow_spear','yellow_archer','yellow_mage'],miniBosses:['zhangliang','zhangbao'],mainBoss:'zhangjiao'},
+  yellow:{id:'yellow',n:'黄巾战场',mobs:['yellow_blade','yellow_spear','yellow_archer','yellow_mage'],miniBosses:['guanhai','zhangliang'],mainBoss:'zhangjiao'},
   nanman:{id:'nanman',n:'南蛮荒野',mobs:['gob_shield','gob_shield','gob_shield','gob_boar'],miniBosses:['menghuo','zhurong'],mainBoss:'wutugu'},
   wei:{id:'wei',n:'魏军战场',mobs:['goblin','gob_blade','gob_archer'],miniBosses:['dianwei'],mainBoss:'zhangliao'}
 };
 const MAP_KEYS=Object.keys(MAP_DEFS);
 const BOSS_DEFS={
-  zhangliang:{id:'zhangliang',n:'人公将军·张梁',mini:true,k:'yellow_blade',scale:1.8,r:.68,hp:1350,sp:2.1,moves:['line_sweep','drop_circle','chain_drops','ring_wave'],tip:'留意直线突击与落点'},
-  zhangbao:{id:'zhangbao',n:'地公将军·张宝',mini:true,k:'yellow_mage',scale:1.8,r:.66,hp:1300,sp:1.75,moves:['track_lock','fan_sweep','drop_circle','chain_drops'],tip:'留意追踪雷印与扇形火符'},
-  zhangjiao:{id:'zhangjiao',n:'天公将军·张角',mini:false,k:'zhangjiao',scale:2.1,r:.74,hp:2500,sp:1.6,moves:['chain_drops','fan_sweep','summon','track_lock'],lowMove:'safe_zone',summonKind:['yellow_blade','yellow_spear'],tip:'连环雷阵与扇形火符 · 残血注意进安全圈'},
-  menghuo:{id:'menghuo',n:'南蛮王·孟获',mini:true,k:'gob_shield',scale:1.8,r:.72,hp:1450,sp:2.0,moves:['ring_wave','drop_circle','line_sweep','track_lock'],tip:'翻滚穿过扩散波 · 怕火'},
-  zhurong:{id:'zhurong',n:'火神后裔·祝融夫人',mini:true,k:'gob_shield',scale:1.8,r:.68,hp:1350,sp:2.15,moves:['fan_sweep','chain_drops','track_lock','drop_circle'],tip:'留意扇形火刃与连环落点'},
-  wutugu:{id:'wutugu',n:'藤甲妖将·兀突骨',mini:false,k:'gob_king',scale:2.35,r:.95,hp:2800,sp:1.75,moves:['ring_wave','jump_slam','summon','drop_circle','line_sweep'],summonKind:['gob_shield'],tip:'裂地波可用翻滚穿过 · 惧火/冰冻破甲'},
+  guanhai:{id:'guanhai',n:'黄巾猛将·管亥',mini:true,k:'yellow_blade',scale:1.85,r:.75,hp:1400,sp:2,moves:['charge','roar','fan_sweep'],tip:'冲撞引向树墙可眩晕 · 翻滚越过战吼波'},
+  zhangliang:{id:'zhangliang',n:'人公将军·张梁',mini:true,k:'yellow_blade',scale:1.7,r:.68,hp:1350,sp:3.1,moves:['clones','chain_drops','blink'],tip:'金色脚环是真身 · 分身一击消失'},
+  zhangjiao:{id:'zhangjiao',n:'天公将军·张角',mini:false,k:'zhangjiao',scale:1.9,r:.74,hp:2500,sp:1.6,moves:['thunder_field','fire_fans','summon'],lowMove:'safe_zone',summonKind:['yellow_blade','yellow_spear'],tip:'残血雷暴只有绿色地面安全圈可避'},
+  menghuo:{id:'menghuo',n:'南蛮王·孟获',mini:true,k:'gob_shield',scale:1.9,r:.8,hp:1450,sp:2,moves:['hammer_wave','spear'],tip:'七擒：倒下后会狂暴起身一次'},
+  zhurong:{id:'zhurong',n:'火神后裔·祝融夫人',mini:true,k:'gob_shield',scale:1.7,r:.68,hp:1350,sp:2.4,moves:['boomerang','fire_beast','jump_slam'],tip:'飞刀去回都有伤害 · 火兽留下燃烧路径'},
+  wutugu:{id:'wutugu',n:'藤甲妖将·兀突骨',mini:false,k:'gob_king',scale:2,r:.95,hp:2800,sp:1.75,moves:['rocks','summon','hammer_wave','jump_slam'],summonKind:['gob_shield'],tip:'火计累计破甲 / 冻结后击碎 · 破甲眩晕4秒'},
   dianwei:{id:'dianwei',n:'古之恶来·典韦',mini:true,k:'gob_blade',scale:1.8,r:.7,hp:1500,sp:2.2,moves:['line_sweep','ring_wave','drop_circle','chain_drops'],tip:'刚猛冲锋与震荡波'},
   zhangliao:{id:'zhangliao',n:'威震逍遥津·张辽',mini:false,k:'goblin',scale:2.3,r:.85,hp:2650,sp:2.1,moves:['line_sweep','fan_sweep','chain_drops','ring_wave'],lowMove:'safe_zone',tip:'高速连斩 · 残血注意进安全圈'}
 };
@@ -1358,7 +1367,7 @@ function tickStatus(z,dt){if(z.rattanFire>0){z.rattanFire-=dt;z.fireFx=(z.fireFx
   for(const k in z.es)if(z.es[k]>0)z.es[k]=Math.max(0,z.es[k]-dt*(k==='fire'?10/(1+.25*(z.fireRunes?.burnTime||0)):k==='water'?6/Math.pow(2,z.wetLong||0):6));const c=z.es.ice||0;if(c>10)z.slowT=Math.max(z.slowT||0,.2);}
 
 /* ---- 伤害结算（含元素、暴击、触发符文） ---- */
-function hurt(z,dmg,fx,fz,kb,o={}){if(z.hp<=0||z.npc)return;if(!z.wasHit){if(z.role==='rest'&&z.st==='idle')dmg*=2;z.wasHit=true;}const frozen=z.frzT>0;if(frozen&&o.el==='fire'){dmg*=2;if(!o.dot)dmgNumTxt(z.x,z.z,'破冰灼烧','#ff9040');}if(!z.dummy&&soldierKind(z)==='rattan'){if(o.el==='fire'){dmg*=2;z.rattanFire=Math.max(z.rattanFire||0,ENDLESS_CFG.rattanFireNormalSec);}else if(!(z.rattanFire>0)&&!frozen){dmg*=.4;}}if(!z.dummy&&soldierKind(z)==='wei_sword'&&o.projectile){const d=Math.hypot(fx-z.x,fz-z.z)||1;if((fx-z.x)/d*(z.facingX??(P.x<z.x?-1:1))>.5)dmg*=.7;}if(o.runes)for(const k of ['burnSpread','chainPlus','wetLong'])z[k]=o.runes[k]||0;alertZ(z,true);if(!o.dot)AUDIO.sfx('gob_hit');let mul=1;if(o.el&&!o.noStack)mul=addStack(z,o.el,o.st||20);if(o.hand!=null){z.handHit??=[-99,-99];if(mul>1&&P.g.dualReaction&&S.t-z.handHit[1-o.hand]<3)mul*=2;z.handHit[o.hand]=S.t;}if(o.el==='fire')z.fireRunes=o.runes||{};if(o.el==='ice'){z.iceRunes=o.runes||{};z.slowMul=Math.max(.15,.5-.05*(o.runes?.iceSlow||0));}
+function hurt(z,dmg,fx,fz,kb,o={}){if(z.hp<=0||z.npc||z.reviveT>0)return;if(z.clone){z.hp=0;kill(z);return;}if(z.armor){if(o.el==='fire')z.armorFire+=dmg;if(z.frzT>0||z.armorFire>=150*stageBossHpMul()){z.armor=false;z.frzT=0;clearBossAction(z);z.charge=null;z.action=null;z.jumpH=0;z.armorStun=4;z.staggerT=4;dmgNumTxt(z.x,z.z,'藤甲破裂！','#ffd06a');}else dmg*=.06;}if(!z.wasHit){if(z.role==='rest'&&z.st==='idle')dmg*=2;z.wasHit=true;}const frozen=z.frzT>0;if(frozen&&o.el==='fire'){dmg*=2;if(!o.dot)dmgNumTxt(z.x,z.z,'破冰灼烧','#ff9040');}if(!z.boss&&!z.dummy&&soldierKind(z)==='rattan'){if(o.el==='fire'){dmg*=2;z.rattanFire=Math.max(z.rattanFire||0,ENDLESS_CFG.rattanFireNormalSec);}else if(!(z.rattanFire>0)&&!frozen){dmg*=.4;}}if(!z.boss&&!z.dummy&&soldierKind(z)==='wei_sword'&&o.projectile){const d=Math.hypot(fx-z.x,fz-z.z)||1;if((fx-z.x)/d*(z.facingX??(P.x<z.x?-1:1))>.5)dmg*=.7;}if(o.runes)for(const k of ['burnSpread','chainPlus','wetLong'])z[k]=o.runes[k]||0;alertZ(z,true);if(!o.dot)AUDIO.sfx('gob_hit');let mul=1;if(o.el&&!o.noStack)mul=addStack(z,o.el,o.st||20);if(o.hand!=null){z.handHit??=[-99,-99];if(mul>1&&P.g.dualReaction&&S.t-z.handHit[1-o.hand]<3)mul*=2;z.handHit[o.hand]=S.t;}if(o.el==='fire')z.fireRunes=o.runes||{};if(o.el==='ice'){z.iceRunes=o.runes||{};z.slowMul=Math.max(.15,.5-.05*(o.runes?.iceSlow||0));}
   const crit=!o.dot&&Math.random()<.12+(P.g.crit||0)+(o.el==='thunder'?.06*(o.runes?.elemCrit||0):0),dd=dmg*dmgK()*mul*(crit?2:1)*((z.frzT>0&&P.g.shatter)?1.5:1);z.hp-=dd;z.hit=.1;if(!o.dot){z.flash=.07;z.jit=.15;}z.lastA=Math.atan2(z.z-fz,z.x-fx);
   dmgNum(z.x,z.z,dd,crit);if(!o.dot)for(let i=0;i<(crit?6:3);i++)spark(z.x,z.z,z.lastA,crit);if(!o.dot&&HSTOK!==CASTID){HSTOK=CASTID;S.hs=Math.max(S.hs||0,(BIGCAST?.08:.045)*(crit?1.5:1));}
   const d=Math.hypot(z.x-fx,z.z-fz)||1,k=(o.push??kb)*(o.el==='water'?1+.25*(o.runes?.waterPush||0):1)*(z.k==='gob_boar'?.3:1);z.kb[0]+=(z.x-fx)/d*k;z.kb[1]+=(z.z-fz)/d*k;if(o.slow)z.slowT=Math.max(z.slowT||0,o.slow);if(o.frz)z.frzT=Math.max(z.frzT||0,o.frz*(1+.2*(o.runes?.iceFreeze||0)));
@@ -1646,7 +1655,7 @@ const GEMT=(()=>{const c=document.createElement('canvas');c.width=c.height=8;con
 function dropGem(x,z,v){if(MODE==='wild'&&S.curseUntil>S.t)v*=2;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,transparent:true}));s.center.set(.5,0);s.scale.set(.42,.42,1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28),sp=R(1.5,3.5);DROPS.push({x,z,t:30,s,gem:v,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(3,5)});}
 function dropVial(x,z){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.vial,transparent:true}));s.center.set(.5,0);s.scale.set(.55,.55*(FXA.vial?.image.height/FXA.vial?.image.width||1.4),1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28);DROPS.push({x,z,t:25,s,vx:Math.cos(a)*2,vz:Math.sin(a)*2,h:0,vh:3});}
 const vialHeal=()=>Math.round(30*(P.g?.potMul??1));
-function kill(z){P.kills++;if(P.g?.killHeal&&P.hp>0){P.hp=Math.min(P.mhp,P.hp+P.g.killHeal);}runKill(z);z.dieT=0;comboHit();{const a=z.lastA??R(0,6.28),sp=z.k==='gob_boar'?3:R(6,10);z.fly={vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:z.k==='gob_boar'?2:R(5,8),rot:0,vr:R(8,14)*(Math.random()<.5?-1:1)};}
+function kill(z){if(z.boss&&z.bossId==='menghuo'&&!z.revived){clearBossAction(z);z.action=null;z.jumpH=0;z.revived=true;z.reviveT=2.6;z.hp=z.mhp;z.es={};z.bossAnim='fall';z.frzT=0;z.burn=0;return;}if(z.clone){removeWarning(z.cloneAction?.w);z.dieT=2;dropActor(z.a);return;}if(z.frames&&z.boss){z.charge=null;z.bossAnim=null;z.jumpH=0;z.fly=null;removeWarning(z.trueRing);for(const c of Z.filter(c=>c.cloneOwner===z)){removeWarning(c.cloneAction?.w);c.hp=0;c.dieT=2;dropActor(c.a);}for(const e of z.effects||[])removeWarning(e.w);z.effects=[];}P.kills++;if(P.g?.killHeal&&P.hp>0){P.hp=Math.min(P.mhp,P.hp+P.g.killHeal);}runKill(z);z.dieT=0;comboHit();if(!z.boss||!z.frames){const a=z.lastA??R(0,6.28),sp=z.k==='gob_boar'?3:R(6,10);z.fly={vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:z.k==='gob_boar'?2:R(5,8),rot:0,vr:R(8,14)*(Math.random()<.5?-1:1)};}
   AUDIO.sfx(z.k==='gob_boar'?'boar_die':'gob_die');const g=groundCtx,k=GT;g.fillStyle='rgba(60,90,30,.6)';for(let i=0;i<5;i++)g.fillRect((z.x+R(-.4,.4))*k|0,(z.z+R(-.3,.3))*k|0,RI(1,2),1);groundTex.needsUpdate=true;
   if(Math.random()<.08+(P.g.vialDrop||0)){dropVial(z.x,z.z);}}
 
@@ -1756,8 +1765,8 @@ function draw(dt){
   else if(Math.hypot(mvx,mvz)>.1)f=HERO.run[(P.walk*1.1|0)%HERO.run.length];else f=HERO.idle[(P.anT*3|0)%HERO.idle.length];flip=P.dt>0?P.dvx<0:face;}
   setFrame(P.a,f,flip);P.a.s.position.set(P.x,0,P.z);P.a.sh.position.set(P.x,.02,P.z);P.a.s.material.opacity=P.inv>0&&P.dt<=0&&P.hp>0&&(S.t*20|0)%2?.35:1;
   // 敌军
-  for(const z of Z){const G=GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?(G.windup1&&z.atkT<.32?'windup1':'windup'):(G.strike1&&z.atkT<.09?'strike1':'strike');else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
-    if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';z.facingX=(z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x)?-1:1;setFrame(z.a,G[z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#dcc3ff':z.slowT>0?'#e5d5ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
+  for(const z of Z){const G=z.frames||GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?(G.windup1&&z.atkT<.32?'windup1':'windup'):(G.strike1&&z.atkT<.09?'strike1':'strike');else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
+    if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';z.facingX=(z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x)?-1:1;setFrame(z.a,G[z.hp<=0?n:z.reviveT>0?z.bossAnim:z.hit>0?'hurt':z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#dcc3ff':z.slowT>0?'#e5d5ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
   drawMapRoles();
   // 镜头
   // 镜头只跟主角，不再随瞄准方向摆动；位置按渲染像素对齐，避免像素画面跟随时闪烁（减少头晕）
@@ -1813,9 +1822,9 @@ function runKill(z){if(z.bladeAction)removeWarning(z.bladeAction.w);if(MODE!=='w
   if(isMini){
    RUN.miniKilled=true;
    RUN.mainBossAt=S.stageT+ENDLESS_CFG.mainBossDelay;
-   later(.45,()=>{if(P.hp>0)openBossReward(false);});
+   later(z.frames?2.25:.45,()=>{if(P.hp>0)openBossReward(false);});
   }else{
-   later(.45,()=>{if(P.hp>0)openBossReward(true);});
+   later(z.frames?2.25:.45,()=>{if(P.hp>0)openBossReward(true);});
   }
  }}
 function finishBounties(){if(MODE!=='wild'||!RUN.stats)return;let n=0;for(const b of RUN.bounties){const done=b.id==='early'?S.t<360:RUN.stats[b.id]>=b.max;if(done)n+=b.reward;}P.bag+=n;S.bountyReward=n;}
@@ -1844,6 +1853,7 @@ function midEvent(){if(MODE!=='wild'||RUN.eventDone)return;RUN.eventDone=true;co
 /* ===== 动作式 Boss 招式库与 Boss 调度 ===== */
 const MOVE_LABELS={drop_circle:'落点轰击',fan_sweep:'扇形横扫',line_sweep:'直线突击',ring_wave:'环形扩散波',chain_drops:'连环落点',safe_zone:'全场爆破·快进安全圈',track_lock:'追踪锁定',jump_slam:'跃地震击',summon:'召集护卫'};
 function clearBossAction(g){
+ removeWarning(g?.cloneAction?.w);
  if(g?.action){
   removeWarning(g.action.w);
   for(const w of g.action.warnings||[])removeWarning(w);
@@ -1863,8 +1873,8 @@ function spawnBoss(id=null,immediate=false,isMini=false){
  isMini=immediate?!!def.mini:isMini;
  if(RUN.boss?.hp>0){
   if(!immediate)return;
-  const old=RUN.boss;clearBossAction(old);
-  const removed=Z.filter(z=>z===old||z.bossGuard);
+  const old=RUN.boss;clearBossAction(old);removeWarning(old.trueRing);for(const e of old.effects||[])removeWarning(e.w);
+  const removed=Z.filter(z=>z===old||z.bossGuard||z.cloneOwner===old);
   for(const z of removed){clearBossAction(z);dropActor(z.a);}
   Z=Z.filter(z=>!removed.includes(z));
   RUN.marks=RUN.marks.filter(m=>!removed.includes(m.ref));
@@ -1874,16 +1884,193 @@ function spawnBoss(id=null,immediate=false,isMini=false){
  RUN_META.lastBossId=def.id;
  const ang=R(0,6.283),dist=immediate?7:11;
  const pos=freeNear(Math.max(5,Math.min(MW-5,P.x+Math.cos(ang)*dist)),Math.max(5,Math.min(MH-5,P.z+Math.sin(ang)*dist)),4)||[MW/2,MH/2];
- const g=mkGob(def.k,...pos,{st:'chase',native:true});
+ const g=mkGob(def.id==='zhangjiao'?'yellow_mage':def.k,...pos,{st:'chase',native:true});
  g.boss=true;g.bossId=def.id;g.bossName=def.n;g.isMini=isMini;g.bossDef=def;g.debugBoss=true;g.elite=true;
  const scaledHp=Math.round(def.hp*stageBossHpMul());
  g.hp=g.mhp=scaledHp;g.sp=def.sp;g.a.k=def.scale;g.r=def.r;
+ g.frames=BOSS_ART[def.id];g.armor=def.id==='wutugu';g.armorFire=0;g.effects=[];
+ if(def.id==='zhangliang')g.trueRing=warning(g.x,g.z,1.05,99999,'#ffda54',false);
  g.cd=immediate?.8:1.4;g.staggerT=0;g.comboLeft=0;g.attackIndex=0;
  RUN.boss=g;RUN.marks.push({ref:g,type:'boss'});
  AUDIO.sfx('wave_horn');
  say(`${isMini?'【小 Boss】':'【主 Boss】'}${def.n} 现身战场！`);
 }
 function bossStartMove(g,kind,speedMul){
+ if(!g.frames)return weiBossStartMove(g,kind,speedMul);
+ if(g.frames&&startAtlasMove(g,kind,speedMul))return;
+ const dx=P.x-g.x,dz=P.z-g.z,a=Math.atan2(dz,dx);
+ const dmg=Math.round(ENDLESS_CFG.baseBossDmg*stageBossDmgMul()*(g.isMini?.88:1));
+ g.bossMove=MOVE_LABELS[kind]||kind;
+ g.bossAnim='windup';
+ const clampX=v=>Math.max(3,Math.min(MW-3,v)),clampZ=v=>Math.max(3,Math.min(MH-3,v));
+ if(kind==='drop_circle'){
+  const wait=Math.max(.8,1.2*speedMul),r=3.6,x=clampX(P.x),z=clampZ(P.z);
+  g.action={kind,t:0,wait,x,z,r,dmg,warnings:[warning(x,z,r,wait+.3,'#ff4040')]};
+ }else if(kind==='fan_sweep'){
+  const wait=Math.max(.8,1.0*speedMul),r=8.5*(g.revived?1.25:1),arc=Math.PI*75/180;
+  g.action={kind,t:0,wait,a,r,arc,dmg,warnings:[warnSector(g.x,g.z,r,a,arc,wait+.3,'#ff4838')]};
+ }else if(kind==='line_sweep'){
+  const wait=Math.max(.8,.95*speedMul),len=11,width=2.8;
+  g.action={kind,t:0,wait,a,len,width,sx:g.x,sz:g.z,dmg,warnings:[warnLine(g.x,g.z,len,width,a,wait+.3,'#ff4838')]};
+ }else if(kind==='ring_wave'){
+  const wait=Math.max(.8,.85*speedMul);
+  g.action={kind,t:0,wait,dmg,warnings:[warning(g.x,g.z,2.4,wait+.2,'#ff5538')]};
+ }else if(kind==='chain_drops'){
+  const wait=Math.max(.8,1.0*speedMul),r=2.5,points=[],warnings=[];
+  const ml=Math.hypot(mvx,mvz),dir=ml>.15?Math.atan2(mvz,mvx):a;
+  for(let i=0;i<5;i++){
+   const px=clampX(P.x+Math.cos(dir)*(i*2.4)),pz=clampZ(P.z+Math.sin(dir)*(i*2.4));
+   points.push({x:px,z:pz,at:wait+i*.22,done:false,w:null});
+  }
+  points[0].w=warning(points[0].x,points[0].z,r,wait+.3,'#ff4538');
+  warnings.push(points[0].w);
+  g.action={kind,t:0,wait:wait+.22*4,r,dmg:Math.round(dmg*.9),points,shown:1,warnings};
+ }else if(kind==='safe_zone'){
+  const wait=1.5,safeR=3.2;
+  const sa=R(0,6.283),sd=R(3.2,4.5);
+  const sx=clampX(P.x+Math.cos(sa)*sd),sz=clampZ(P.z+Math.sin(sa)*sd);
+  const wSafe=warning(sx,sz,safeR,wait+.3,'#48ff98');
+  const wOuter=warning(g.x,g.z,14,wait+.3,'#ff3838');
+  g.action={kind,t:0,wait,sx,sz,safeR,dmg:Math.round(dmg*1.15),warnings:[wSafe,wOuter]};
+ }else if(kind==='track_lock'){
+  const trackT=Math.max(.8,1.0*speedMul),lockT=.5*speedMul,r=3.2;
+  const w=warning(P.x,P.z,r,trackT+lockT+.3,'#ffaa30');
+  g.action={kind,t:0,wait:trackT+lockT,trackT,locked:false,x:P.x,z:P.z,r,dmg,w,warnings:[w]};
+ }else if(kind==='jump_slam'){
+  const wait=Math.max(.8,1.1*speedMul),r=g.frames?4.8:3.4,x=clampX(P.x),z=clampZ(P.z);
+  g.action={kind,t:0,wait,sx:g.x,sz:g.z,x,z,r,dmg:Math.round(dmg*1.1),warnings:[warning(x,z,r,wait+.3,'#ff4040')]};
+ }else{
+  const wait=Math.max(.8,.85*speedMul);
+  g.action={kind:'summon',t:0,wait,warnings:[warning(g.x,g.z,1.8,wait+.2,'#e0b34e')]};
+ }
+}
+function bossExecuteMove(g,q){
+ if(!g.frames)return weiBossExecuteMove(g,q);
+ if(g.frames&&executeAtlasMove(g,q))return;
+ if(q.kind==='drop_circle'){
+  fxSpr('fire_impact',q.x,.4,q.z,q.r*2.1,.45);treeDust(q.x,q.z);
+  if(Math.hypot(P.x-q.x,P.z-q.z)<q.r+P.r)playerDamage(q.dmg);
+  hitTrees(q.x,q.z,q.r,{stage:2,el:'fire',castId:'boss'+CASTID++});
+ }else if(q.kind==='fan_sweep'){
+  if(!g.frames)for(let i=-2;i<=2;i++){
+   const ang=q.a+i*(q.arc/4);
+   fxSpr('fire_impact',g.x+Math.cos(ang)*q.r*.55,.5,g.z+Math.sin(ang)*q.r*.55,3.2,.35);
+   addEnemyProjectile({anim:'fireball',color:'#ffffff',size:1.15,x:g.x,z:g.z,vx:Math.cos(ang)*8.5,vz:Math.sin(ang)*8.5,dmg:Math.round(q.dmg*.75),life:1.2});
+  }
+  const pdx=P.x-g.x,pdz=P.z-g.z,pd=Math.hypot(pdx,pdz);
+  if(pd<q.r+P.r){let da=Math.atan2(pdz,pdx)-q.a;da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(da)<=q.arc/2+.12)playerDamage(q.dmg);}
+ }else if(q.kind==='line_sweep'){
+  const cx=Math.cos(q.a),sz=Math.sin(q.a);
+  for(let d=1.5;d<=q.len;d+=2.2)fxSpr('arcane_burst',q.sx+cx*d,.4,q.sz+sz*d,2.8,.32,'#ff7050');
+  const pdx=P.x-q.sx,pdz=P.z-q.sz,along=pdx*cx+pdz*sz,perp=Math.abs(-pdx*sz+pdz*cx);
+  if(along>-.5&&along<q.len+.5&&perp<q.width/2+P.r)playerDamage(q.dmg);
+  // Boss dashes slightly forward along the line
+  for(let s=0;s<6;s++){const nx=g.x+cx*.55,nz=g.z+sz*.55;if(!hitWall(nx,nz,g.r)){g.x=nx;g.z=nz;}}
+ }else if(q.kind==='ring_wave'){
+  spawnWaveRing(g.x,g.z,1.1,11.5,1.45,q.dmg,'#ff5038');
+  AUDIO.sfx('boom_earth');
+ }else if(q.kind==='safe_zone'){
+  warning(q.sx,q.sz,q.safeR,.5,'#48ff98');
+  for(let i=0;i<14;i++){
+   const ang=i*Math.PI*2/14,rr=R(4,12),ex=g.x+Math.cos(ang)*rr,ez=g.z+Math.sin(ang)*rr;
+   if(Math.hypot(ex-q.sx,ez-q.sz)>q.safeR+.8)fxSpr('thunder_bolt',ex,0,ez,3.4,.35,'#ffe3a1',1);
+  }
+  if(Math.hypot(P.x-q.sx,P.z-q.sz)>q.safeR)playerDamage(q.dmg);
+ }else if(q.kind==='track_lock'){
+  fxSpr('fire_impact',q.x,.4,q.z,q.r*2,.42);
+  if(Math.hypot(P.x-q.x,P.z-q.z)<q.r+P.r)playerDamage(q.dmg);
+ }else if(q.kind==='jump_slam'){
+  g.jumpH=0;fxSpr('arcane_burst',q.x,.2,q.z,q.r*2.1,.38,'#d0a070');treeDust(q.x,q.z);
+  if(Math.hypot(P.x-q.x,P.z-q.z)<q.r+P.r)playerDamage(q.dmg);
+  hitTrees(q.x,q.z,q.r,{stage:3,el:'earth',castId:'boss'+CASTID++});
+ }else if(q.kind==='summon'){
+  const kinds=g.bossDef?.summonKind||MAP_DEFS[CURRENT_MAP].mobs;
+  const slots=Math.min(3,6-Z.filter(z=>z.bossGuard&&z.hp>0).length);
+  for(let i=0;i<slots;i++){const p=freeNear(g.x+R(-3,3),g.z+R(-3,3),2);if(p){const m=mkGob(PICK(kinds),...p,{st:'chase',native:true,hm:stageMobHpMul()});m.bossGuard=true;}}
+ }
+}
+function bossTick(g,dt){
+ if(!g.frames)return weiBossTick(g,dt);
+ if(g.frames&&atlasBossTick(g,dt))return;
+ if(g.frzT>0){g.frzT=Math.max(0,g.frzT-dt);dt*=.45;}
+ dt*=enemyTimeScale(g.x,g.z);
+ g.ph+=dt*5;g.hit=Math.max(0,g.hit-dt);
+ const hpPct=g.hp/g.mhp,phase=hpPct<.25?3:hpPct<.5?2:1;
+ const speedMul=g.revived?.8:phase===3?.82:phase===2?.92:1;
+ // 大招后 1.5 秒硬直窗口
+ if(g.frames&&g.castEnd>0){g.castEnd-=dt;g.bossAnim=g.releaseAnim||'strike1';return;}
+ if(g.staggerT>0){
+  g.staggerT=Math.max(0,g.staggerT-dt);
+  g.bossAnim=g.frames?(g.armorStun>0?'stun'+((g.ph|0)%2):'recover'):'idle0';g.armorStun=Math.max(0,(g.armorStun||0)-dt);g.bossMove='硬直！输出窗口';
+  return;
+ }
+ if(g.action){
+  const q=g.action;q.t+=dt;
+  q.cast=q.cast||['summon','chain_drops','safe_zone','track_lock'].includes(q.kind);g.bossAnim=q.t<q.wait*.5?(q.cast?'castw0':'windup0'):(q.cast?'castw1':'windup1');
+  if(q.kind==='jump_slam'){
+   const k=Math.min(1,q.t/q.wait);
+   g.jumpH=Math.sin(k*Math.PI)*4;g.bossAnim=k<.18?'jump0':k>.88?'land':'air';
+   g.x=q.sx+(q.x-q.sx)*k;g.z=q.sz+(q.z-q.sz)*k;
+  }else if(q.kind==='track_lock'){
+   if(q.t<q.trackT){
+    q.x=P.x;q.z=P.z;q.w.m.position.set(q.x,.07,q.z);
+   }else if(!q.locked){
+    q.locked=true;
+    for(const mat of q.w.mats||[])mat.color.set('#ff2828');
+   }
+  }else if(q.kind==='chain_drops'){
+   while(q.shown<q.points.length&&q.t>=q.shown*.22){
+    const pt=q.points[q.shown];
+    pt.x=Math.max(3,Math.min(MW-3,P.x));pt.z=Math.max(3,Math.min(MH-3,P.z));pt.w=warning(pt.x,pt.z,q.r,1.1,'#ff4538');
+    q.warnings.push(pt.w);
+    q.shown++;
+   }
+   for(const pt of q.points){
+    if(!pt.done&&q.t>=pt.at){
+     pt.done=true;removeWarning(pt.w);
+     fxSpr('thunder_bolt',pt.x,0,pt.z,3.4,.35,'#ffe3a1',1);
+     if(Math.hypot(P.x-pt.x,P.z-pt.z)<q.r+P.r)playerDamage(q.dmg);
+    }
+   }
+  }
+  if(q.t>=q.wait){
+   clearBossAction(g);
+   if(q.kind!=='chain_drops')bossExecuteMove(g,q);
+   g.action=null;g.releaseAnim=q.kind==='jump_slam'?'land':q.cast?'cast1':'strike1';g.bossAnim=g.releaseAnim;g.castEnd=.22;
+   if(g.comboLeft>0){
+    g.comboLeft--;g.continueCombo=true;
+    g.cd=.32; // 连招快速衔接
+   }else{
+    g.staggerT=ENDLESS_CFG.bossStagger; // 1.5 秒硬直输出窗口
+    g.cd=phase===3?.85:phase===2?1.15:1.5;
+   }
+  }
+  return;
+ }
+ if(g.castEnd>0){g.castEnd-=dt;g.bossAnim=g.releaseAnim||'strike1';return;}
+ g.bossAnim='idle'+((g.ph|0)%2);g.bossMove='';
+ g.cd-=dt;
+ const dx=P.x-g.x,dz=P.z-g.z,d=Math.hypot(dx,dz)||1;
+ if(g.cd<=0){
+  const def=g.bossDef||BOSS_DEFS.zhangjiao;
+  const extra=RUN_META.stage>=ENDLESS_CFG.extraComboStage?1:0;
+  const totalMoves=(phase===1?1:2)+extra;
+  if(!g.continueCombo)g.comboLeft=totalMoves-1;g.continueCombo=false;
+  let kind;
+  if(phase===3&&def.lowMove&&g.attackIndex%2===0)kind=def.lowMove;
+  else kind=def.moves[g.attackIndex%def.moves.length];
+  g.attackIndex++;
+  bossStartMove(g,kind,speedMul);
+  return;
+ }
+ if(d>3.2){
+  const f=flowDir(g)||[dx/d,dz/d];
+  g.bossAnim='walk'+((g.ph|0)%4);const sp=g.sp*(phase===3?1.25:phase===2?1.12:1);
+  moveBody(g,f[0]*sp*dt,f[1]*sp*dt);
+  recoverMonster(g,dt,f[0]*sp,f[1]*sp);
+ }
+}
+function weiBossStartMove(g,kind,speedMul){
  const dx=P.x-g.x,dz=P.z-g.z,a=Math.atan2(dz,dx);
  const dmg=Math.round(ENDLESS_CFG.baseBossDmg*stageBossDmgMul()*(g.isMini?.88:1));
  g.bossMove=MOVE_LABELS[kind]||kind;
@@ -1930,7 +2117,7 @@ function bossStartMove(g,kind,speedMul){
   g.action={kind:'summon',t:0,wait,warnings:[warning(g.x,g.z,1.8,wait+.2,'#e0b34e')]};
  }
 }
-function bossExecuteMove(g,q){
+function weiBossExecuteMove(g,q){
  if(q.kind==='drop_circle'){
   fxSpr('fire_impact',q.x,.4,q.z,q.r*2.1,.45);treeDust(q.x,q.z);
   if(Math.hypot(P.x-q.x,P.z-q.z)<q.r+P.r)playerDamage(q.dmg);
@@ -1972,7 +2159,7 @@ function bossExecuteMove(g,q){
   for(let i=0;i<slots;i++){const p=freeNear(g.x+R(-3,3),g.z+R(-3,3),2);if(p){const m=mkGob(PICK(kinds),...p,{st:'chase',native:true,hm:stageMobHpMul()});m.bossGuard=true;}}
  }
 }
-function bossTick(g,dt){
+function weiBossTick(g,dt){
  if(g.frzT>0){g.frzT=Math.max(0,g.frzT-dt);dt*=.45;}
  dt*=enemyTimeScale(g.x,g.z);
  g.ph+=dt*5;g.hit=Math.max(0,g.hit-dt);
@@ -2050,8 +2237,119 @@ function bossTick(g,dt){
   recoverMonster(g,dt,f[0]*sp,f[1]*sp);
  }
 }
+
+// 六套独立图集的专属招式，共用地面预警与伤害接口。
+function atlasSummon(g,n=6){
+ const kinds=g.bossDef.summonKind||['yellow_blade','yellow_spear'];
+ const count=Math.min(n,10-Z.filter(z=>z.bossGuard&&z.hp>0).length);
+ for(let i=0;i<count;i++){const a=i*Math.PI*2/Math.max(1,count),p=freeNear(g.x+Math.cos(a)*4,g.z+Math.sin(a)*4,2);if(p){const z=mkGob(PICK(kinds),...p,{st:'chase',native:true,hm:stageMobHpMul()});z.bossGuard=true;}}
+}
+function startAtlasMove(g,kind,speed){
+ const a=Math.atan2(P.z-g.z,P.x-g.x),dmg=Math.round(30*stageBossDmgMul()),wait=Math.max(.8,1.15*speed),warnings=[];
+ let q={kind,t:0,wait,a,dmg,warnings};
+ if(kind==='blink'){
+  const p=freeNear(P.x-Math.cos(P.aim)*2.5,P.z-Math.sin(P.aim)*2.5,1);
+  if(p){fxSpr('arcane_burst',g.x,.4,g.z,2,.3,'#ffe287');[g.x,g.z]=p;}
+  bossStartMove(g,'fan_sweep',speed);g.bossMove='闪现劈砍';return true;
+ }
+ if(['charge','spear','boomerang','fire_beast'].includes(kind)){
+  q.sx=g.x;q.sz=g.z;q.len=kind==='charge'?15:14;q.width=kind==='fire_beast'?3:2;
+  warnings.push(warnLine(g.x,g.z,q.len,q.width,a,wait+.3,kind==='fire_beast'?'#ff952e':'#ff6540'));
+ }else if(['hammer_wave','roar','clones','fire_fans'].includes(kind)){
+  q.r=kind==='hammer_wave'?4.2*(g.revived?1.3:1):2.5;
+  q.cast=kind!=='hammer_wave';warnings.push(kind==='fire_fans'?warnSector(g.x,g.z,12,a,Math.PI*.65,wait+.3,'#ff8e36'):warning(g.x,g.z,q.r,wait+.3,'#eea443'));
+ }else if(['thunder_field','rocks'].includes(kind)){
+  q.cast=true;q.r=kind==='rocks'?2.7:2.2;q.points=[];const count=kind==='rocks'?5:g.hp<g.mhp*.5?13:9;
+  for(let i=0;i<count;i++){const angle=i*2.4,r=i?3+Math.sqrt(i)*2.2:0,x=Math.max(3,Math.min(MW-3,P.x+Math.cos(angle)*r)),z=Math.max(3,Math.min(MH-3,P.z+Math.sin(angle)*r));
+   const at=wait+i*.18,w=i===0?warning(x,z,q.r,wait+.2,kind==='rocks'?'#dfad74':'#e7bcff'):null;q.points.push({x,z,at,showAt:i*.18,w});if(w)warnings.push(w);}
+  q.wait=wait+(count-1)*.18;
+ }else return false;
+ g.bossMove={charge:'狂刀冲撞 · 引向树墙',roar:'战吼 · 黄巾围阵',clones:'幻影分身 · 金环是真身',hammer_wave:'大锤震地',spear:'破空投矛',boomerang:'飞刀回旋 · 注意回程',fire_beast:'火兽冲刺',fire_fans:'三叠扇形火符',thunder_field:'符阵落雷',rocks:'连环投石'}[kind];
+ g.action=q;return true;
+}
+function bossTravelEffect(g,q,kind){
+ const blade=kind==='boomerang',beast=kind==='fire_beast',len=q.len||14;
+ const map=tex(96,64,(c)=>{
+  if(blade){c.strokeStyle='#fff3b7';c.lineWidth=8;c.beginPath();c.arc(48,32,23,.2,Math.PI*1.75);c.stroke();c.strokeStyle='#ff9e37';c.lineWidth=3;c.stroke();}
+  else if(beast){c.fillStyle='#ff7a20';c.beginPath();c.moveTo(8,39);c.lineTo(26,23);c.lineTo(44,25);c.lineTo(64,9);c.lineTo(70,23);c.lineTo(91,27);c.lineTo(79,39);c.lineTo(65,39);c.lineTo(61,56);c.lineTo(51,54);c.lineTo(49,41);c.lineTo(31,42);c.lineTo(25,58);c.lineTo(15,55);c.fill();c.fillStyle='#fff59c';c.fillRect(74,25,5,4);}
+  else{c.strokeStyle='#ffe5a1';c.lineWidth=4;c.beginPath();c.moveTo(8,32);c.lineTo(79,32);c.stroke();c.fillStyle='#fff8de';c.beginPath();c.moveTo(94,32);c.lineTo(73,24);c.lineTo(73,40);c.fill();}
+ });
+ const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false}));m.scale.set(blade?2:beast?3.8:3,beast?2.5:1.2,1);m.position.set(g.x,1,g.z);scene.add(m);
+ const w={m,mats:[m.material],T:99,t:0,expire:false};RUN.warnings.push(w);
+ g.effects.push({kind,w,map,sx:g.x,sz:g.z,a:q.a,len,t:0,dur:blade?2.2:1.4,dmg:q.dmg,hits:new Set(),lastTrail:0,px:g.x,pz:g.z});
+}
+function executeAtlasMove(g,q){
+ if(q.kind==='summon'){atlasSummon(g,6);return true;}
+ if(q.kind==='fan_sweep'){
+  for(let i=-5;i<=5;i++){const a=q.a+i*q.arc/10;fxSpr('arcane_burst',g.x+Math.cos(a)*q.r*.7,.35,g.z+Math.sin(a)*q.r*.7,2.4,.32,'#ffd37a');}
+ }
+ if(q.kind==='charge'){q.charging=true;q.travel=0;q.hit=false;g.charge=q;return true;}
+ if(q.kind==='roar'){atlasSummon(g,8);spawnWaveRing(g.x,g.z,1,13,1.6,q.dmg,'#ffc54a');return true;}
+ if(q.kind==='clones'){
+  for(const c of Z.filter(z=>z.cloneOwner===g)){removeWarning(c.cloneAction?.w);c.hp=0;c.dieT=2;dropActor(c.a);}
+  for(let i=0;i<2;i++){const p=freeNear(g.x+(i?3:-3),g.z+2,2);if(!p)continue;const c=mkGob('yellow_blade',...p,{st:'chase',native:true});c.clone=true;c.cloneOwner=g;c.frames=g.frames;c.a.k=g.a.k;c.hp=c.mhp=1;c.sp=3.2;c.cloneCd=1.5+i*.5;c.cloneLife=14;}
+  return true;
+ }
+ if(q.kind==='hammer_wave'){
+  fxSpr('arcane_burst',g.x,.2,g.z,q.r*2,.4,'#e8b47e');treeDust(g.x,g.z);
+  if(Math.hypot(P.x-g.x,P.z-g.z)<q.r+P.r)playerDamage(q.dmg);
+  spawnWaveRing(g.x,g.z,q.r,14,1.65,q.dmg,'#eab779');return true;
+ }
+ if(['spear','boomerang','fire_beast'].includes(q.kind)){bossTravelEffect(g,q,q.kind);return true;}
+ if(q.kind==='fire_fans'){
+  for(let i=0;i<3;i++)g.effects.push({kind:'fire_volley',t:-i*.3,a:q.a,dmg:q.dmg,done:false});return true;
+ }
+ if(['rocks','thunder_field'].includes(q.kind))return true;
+ return false;
+}
+function tickAtlasEffects(g,dt){
+ for(let i=g.effects.length-1;i>=0;i--){const e=g.effects[i];e.t+=dt;
+  if(e.kind==='fire_volley'){
+   if(e.t<0)continue;
+   for(let j=-3;j<=3;j++){const a=e.a+j*.16;addEnemyProjectile({anim:'fireball',size:1.1,color:'#ffb95d',x:g.x,z:g.z,vx:Math.cos(a)*8,vz:Math.sin(a)*8,dmg:e.dmg,life:1.6});}
+   g.effects.splice(i,1);continue;
+  }
+  if(e.kind==='fire_patch'){
+   if(e.t>=.8&&Math.hypot(P.x-e.x,P.z-e.z)<1.25+P.r)playerDamage(e.dmg);
+   if(e.t<e.dur)continue;removeWarning(e.w);g.effects.splice(i,1);continue;
+  }
+  const k=Math.min(1,e.t/e.dur),back=e.kind==='boomerang'&&k>.5,dist=e.len*(e.kind==='boomerang'?(back?2-2*k:2*k):k),x=e.sx+Math.cos(e.a)*dist,z=e.sz+Math.sin(e.a)*dist;
+  e.w.m.position.set(x,e.kind==='fire_beast'?1.1:.9,z);e.w.m.material.rotation=e.kind==='boomerang'?e.t*17:-e.a;
+  const vx=x-e.px,vz=z-e.pz,vv=vx*vx+vz*vz,t=vv?Math.max(0,Math.min(1,((P.x-e.px)*vx+(P.z-e.pz)*vz)/vv)):0;
+  const pass=back?'back':'out';if(!e.hits.has(pass)&&Math.hypot(P.x-e.px-vx*t,P.z-e.pz-vz*t)<P.r+(e.kind==='fire_beast'?1.25:.65)){e.hits.add(pass);playerDamage(e.dmg);}
+  e.px=x;e.pz=z;
+  if(e.kind==='fire_beast'&&e.t-e.lastTrail>.15){e.lastTrail=e.t;const w=warning(x,z,1.25,5,'#ff812b',false);g.effects.push({kind:'fire_patch',w,x,z,t:0,dur:4.5,dmg:e.dmg});fxSpr('fire_ground',x,.12,z,2.5,.5);}
+  if(k>=1){removeWarning(e.w);e.map.dispose();g.effects.splice(i,1);}
+ }
+}
+function atlasBossTick(g,dt){
+ tickAtlasEffects(g,dt);
+ if(g.trueRing)g.trueRing.m.position.set(g.x,.08,g.z);
+ if(g.reviveT>0){g.reviveT-=dt;g.bossAnim=g.reviveT>2?'fall':g.reviveT>.7?'down':'getup';g.es={};g.frzT=0;if(g.reviveT<=0){g.sp*=1.25;g.cd=.8;g.staggerT=0;g.attackIndex=0;g.bossAnim='getup';}return true;}
+ if(g.bossId==='wutugu'&&!g.armorRegrown&&g.hp<=g.mhp*.5){g.armorRegrown=true;g.armor=true;g.armorFire=0;dmgNumTxt(g.x,g.z,'藤甲再生','#badc7b');}
+ if(g.charge){const q=g.charge;g.ph+=dt*8;g.bossAnim='strike'+((g.ph|0)%2);const step=Math.min(dt*19,q.len-q.travel),n=Math.ceil(step/.12);
+  for(let i=0;i<n;i++){const d=step/n,nx=g.x+Math.cos(q.a)*d,nz=g.z+Math.sin(q.a)*d;
+   if(hitWall(nx,nz,g.r)){g.charge=null;g.staggerT=2;g.armorStun=2;g.comboLeft=0;g.continueCombo=false;g.cd=1;treeDust(g.x,g.z);return true;}
+   g.x=nx;g.z=nz;q.travel+=d;if(!q.hit&&Math.hypot(P.x-g.x,P.z-g.z)<g.r+P.r+.5){q.hit=true;playerDamage(q.dmg);}
+  }
+  if(q.travel>=q.len-.01){g.charge=null;g.staggerT=1.5;}return true;
+ }
+ const q=g.action;if(q&&['rocks','thunder_field'].includes(q.kind)){
+  for(const pt of q.points){if(!pt.w&&q.t+dt>=pt.showAt){pt.w=warning(pt.x,pt.z,q.r,1.35,q.kind==='rocks'?'#dfad74':'#e7bcff');q.warnings.push(pt.w);}if(!pt.done&&q.t+dt>=pt.at){pt.done=true;removeWarning(pt.w);fxSpr(q.kind==='rocks'?'arcane_burst':'thunder_bolt',pt.x,q.kind==='rocks'?.15:0,pt.z,q.r*2,.4,q.kind==='rocks'?'#cdb8a0':'#ffe0ff',1);treeDust(pt.x,pt.z);if(Math.hypot(P.x-pt.x,P.z-pt.z)<q.r+P.r)playerDamage(q.dmg);}}
+ }
+ return false;
+}
+function atlasCloneTick(g,dt){
+ if(!g.clone)return false;
+ const owner=g.cloneOwner;g.cloneLife-=dt;if(owner.hp<=0||g.cloneLife<=0){g.hp=0;g.dieT=2;dropActor(g.a);return true;}
+ g.ph+=dt*8;g.hit=Math.max(0,g.hit-dt);g.cloneCd-=dt;
+ if(g.cloneAction){const q=g.cloneAction;q.t+=dt;g.bossAnim='castw'+((g.ph|0)%2);if(q.t>=1){removeWarning(q.w);fxSpr('thunder_bolt',q.x,0,q.z,3,.3,'#d1c1ff',1);if(Math.hypot(P.x-q.x,P.z-q.z)<1.6+P.r)playerDamage(Math.round(18*stageBossDmgMul()));g.cloneAction=null;g.cloneCd=3;g.bossAnim='cast1';}return true;}
+ if(g.cloneCd<=0){g.cloneAction={t:0,x:P.x,z:P.z,w:warning(P.x,P.z,1.6,1.1,'#b5a3e3')};return true;}
+ const d=Math.hypot(P.x-g.x,P.z-g.z)||1;if(d>5){moveBody(g,(P.x-g.x)/d*g.sp*dt,(P.z-g.z)/d*g.sp*dt);g.bossAnim='walk'+((g.ph|0)%4);}else g.bossAnim='idle0';return true;
+}
+
 /* ===== 动作式 Boss 招式库结束 ===== */
-function specialMobTick(z,dt){if(yellowBladeTick(z,dt))return true;if(z.boss){if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}return true;}bossTick(z,dt);return true;}if(z.npc)return true;if(z.treasure){z.ph+=dt*10;z.hit=Math.max(0,z.hit-dt);if(S.t>=z.escapeAt){treeDust(z.x,z.z);dropActor(z.a);z.hp=0;z.dieT=3;return true;}const a=Math.atan2(z.z-P.z,z.x-P.x),dx=Math.cos(a)*z.sp,dz=Math.sin(a)*z.sp;moveBody(z,dx*dt,dz*dt);recoverMonster(z,dt,dx,dz);if((z.coinT-=dt)<=0){z.coinT=.7;BAG_SYS.dropCopper(z.x,z.z,RI(1,3));}return true;}
+function specialMobTick(z,dt){if(atlasCloneTick(z,dt))return true;if(yellowBladeTick(z,dt))return true;if(z.boss){if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}return true;}bossTick(z,dt);return true;}if(z.npc)return true;if(z.treasure){z.ph+=dt*10;z.hit=Math.max(0,z.hit-dt);if(S.t>=z.escapeAt){treeDust(z.x,z.z);dropActor(z.a);z.hp=0;z.dieT=3;return true;}const a=Math.atan2(z.z-P.z,z.x-P.x),dx=Math.cos(a)*z.sp,dz=Math.sin(a)*z.sp;moveBody(z,dx*dt,dz*dt);recoverMonster(z,dt,dx,dz);if((z.coinT-=dt)<=0){z.coinT=.7;BAG_SYS.dropCopper(z.x,z.z,RI(1,3));}return true;}
  if(z.bell&&!z.bell.rung&&z.bell.hits<3){const b=z.bell;if(b.started||seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z))){b.started??=S.t;b.elapsed=S.t-b.started;const d=Math.hypot(b.x-z.x,b.z-z.z)||1;moveBody(z,(b.x-z.x)/d*z.sp*dt,(b.z-z.z)/d*z.sp*dt);z.ph+=dt*6;if(b.elapsed>=3){b.rung=true;startRage('bell'+RUN.bells.indexOf(b),40,{x:b.x,z:b.z,r:30});for(let id=0;id<camps.length;id++)if(Math.hypot(camps[id][0]-b.x,camps[id][1]-b.z)<=30)alertCamp(id);}return true;}}return false;}
 function hitBells(x,z,r,o={}){if(MODE!=='wild'||o.castId==null)return;for(const b of RUN.bells){if(b.hits>=3||Math.hypot(x-b.x,z-b.z)>r+.6||b.casts.has(o.castId))continue;b.casts.add(o.castId);if(++b.hits>=3){world.remove(b.s);treeDust(b.x,b.z);say('警钟塔已摧毁');}}}
 function tickRun(dt){if(!RUN.stats)return;
@@ -2068,7 +2366,7 @@ function tickRun(dt){if(!RUN.stats)return;
   mapT-=dt;if(mapT<=0){mapT=.15;const r=12;for(let y=Math.max(0,(P.z-r)|0);y<Math.min(MH,P.z+r);y++)for(let x=Math.max(0,(P.x-r)|0);x<Math.min(MW,P.x+r);x++)if(Math.hypot(x-P.x,y-P.z)<r)RUN.fog[y*MW+x]=1;}
 }
 const bossHud=document.createElement('div');bossHud.id='bossHud';bossHud.style.cssText='display:none;position:fixed;top:68px;left:50%;transform:translateX(-50%);width:min(410px,64vw);z-index:4;color:#ffe1a1;font:13px FCPix,monospace;text-align:center;pointer-events:none;text-shadow:1px 1px #000';document.body.appendChild(bossHud);
-function drawBossHud(){const b=RUN.boss;bossHud.style.display=MODE==='wild'&&b?.hp>0?'block':'none';if(b?.hp>0){const tag=b.isMini?'【小 Boss】':'【主 Boss】';const st=b.staggerT>0?' · 硬直！输出窗口':b.hp<b.mhp*.25?' · 濒死狂暴':b.hp<b.mhp*.5?' · 二阶段':'';bossHud.innerHTML='<div>'+tag+bossName(b)+st+'</div><div style="height:9px;background:#251a18;border:1px solid #ad8048;margin-top:4px"><div style="height:100%;background:'+(b.staggerT>0?'#e8b848':'#c34a32')+';width:'+Math.max(0,b.hp/b.mhp*100)+'%"></div></div><small>'+Math.ceil(b.hp)+' / '+b.mhp+(b.bossDef?.tip?' · '+b.bossDef.tip:'')+'</small>';}}
+function drawBossHud(){const b=RUN.boss;bossHud.style.display=MODE==='wild'&&b?.hp>0?'block':'none';if(b?.hp>0){const tag=b.isMini?'【小 Boss】':'【主 Boss】';const st=b.staggerT>0?' · 硬直！输出窗口':b.hp<b.mhp*.25?' · 濒死狂暴':b.hp<b.mhp*.5?' · 二阶段':'';bossHud.innerHTML=(BOSS_FACES[b.bossId]?'<img src="'+BOSS_FACES[b.bossId]+'" style="position:absolute;right:100%;top:0;width:54px;height:54px;object-fit:contain;image-rendering:pixelated">':'')+'<div>'+tag+bossName(b)+st+'</div><div style="height:9px;background:#251a18;border:1px solid #ad8048;margin-top:4px"><div style="height:100%;background:'+(b.staggerT>0?'#e8b848':'#c34a32')+';width:'+Math.max(0,b.hp/b.mhp*100)+'%"></div></div><small>'+Math.ceil(b.hp)+' / '+b.mhp+(b.bossDef?.tip?' · '+b.bossDef.tip:'')+'</small>';}}
 function drawRunMap(){drawBossHud();const on=MODE==='wild'&&!!RUN.fog;mapCanvas.style.display=on?'block':'none';mapCaption.style.display=on&&!mapLarge?'block':'none';$('bounties').style.display='none';$('runStatus').style.display=on?'block':'none';if(!on)return;const g=mapCanvas.getContext('2d'),n=mapCanvas.width,k=n/MW;g.fillStyle='#050509';g.fillRect(0,0,n,n);const cols=['#344733','#765240','#28516a','#777264','#294535'];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(RUN.fog[y*MW+x]){g.fillStyle=cols[tile[y*MW+x]];g.fillRect(x*k,y*k,Math.ceil(k),Math.ceil(k));}
  const mark=(x,z,c,r=2,always=false)=>{if(!always&&!RUN.fog[(z|0)*MW+(x|0)])return;g.fillStyle=c;g.fillRect(x*k-r,z*k-r,r*2,r*2);};for(const a of (window.__w?.altars||[]))if(!a.used)mark(a.x,a.z,a.type==='element'?'#ff9848':'#b38de8',3,true);for(const m of RUN.marks){const q=m.ref||m;if(m.ref&&m.ref.hp<=0)continue;if(m.type==='boss')mark(q.x,q.z,'#ff5555',4,true);}mark(P.x,P.z,'#fff4cc',3,true);
  const boss=RUN.boss?.hp>0&&RUN.boss.action?'预警：'+RUN.boss.bossMove:'';$('runStatus').textContent=boss;}
@@ -2108,7 +2406,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     else if(k==='fast'){P.g.ms=(P.g.ms||0)>=1?0:1;say('移速 '+((P.g.ms||0)>=1?'×2':'正常'));}
     else if(k==='learnall'){META.magic.elements=Object.keys(SPELL_POOLS);META.magic.learned=Object.keys(CHARGE_SPELLS);saveMeta();if(STNOPEN)openStation(STNOPEN);say('已学会全部元素和法术');}else if(k==='tower3'){META.magic.tower=3;META.magic.tower=3;META.magic.elements=Object.keys(SPELL_POOLS);META.magic.learned=Object.keys(CHARGE_SPELLS);grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();if(STNOPEN)openStation(STNOPEN);say('观星台已升到 3 阶');}else if(k==='towerdown'){META.magic.tower=Math.max(1,towerLevel()-1);META.magic.loadout=validMagicLoadout(META.magic.loadout);if(P.loadout)Object.assign(P.loadout,validMagicLoadout(P.loadout));P.ch=-1;saveMeta();if(STNOPEN)openStation(STNOPEN);say('观星台降至 '+towerLevel()+' 阶');}else if(k==='shards'){META.towerShards+=2;saveMeta();if(STNOPEN)openStation(STNOPEN);say('塔之碎片 +2');}else if(k==='maxups'){for(const u of UPS)META.lv[u.id]=5;applyPermanentStats();saveMeta();if(STNOPEN)openStation(STNOPEN);say('六项强化全满');}else if(k==='gem'){META.gem+=500;saveMeta();if(STNOPEN)openStation(STNOPEN);say('+500 军粮');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 钱');}
     else if(k==='rune1'||k==='rune3'){const ids=['multi','pierce','split','home','size','rate','dmg','chargeFast','holdLong','burnSpread','iceShard','chainPlus','wetLong'];const id=ids[Math.random()*ids.length|0];const sl=Math.random()<.5?0:1;P.bless=P.bless||[[],[]];P.bless[sl].push({id,rar:k==='rune3'?3:1+(Math.random()*3|0)});syncSpells();say(`祝福：${['左键','右键'][sl]} ${id}`);}
-    else if(k==='event5'){if(MODE==='wild'){S.t=Math.max(S.t,300);midEvent();}}else if(k==='boss'){const id=$('debugBossKind').value;if(MODE!=='wild'){AUDIO.init();$('ov').classList.add('hide');planDeparture();departure.battleMap=id==='zhangjiao'?'yellow':'wild';$('depart').click();}spawnBoss(id,true);}else if(k==='rage60'){if(MODE==='wild')startRage('debug',60);}else if(k==='exits'){if(MODE==='wild')for(const e of RUN.exits)openExit(e);}else if(k==='reveal'){if(RUN.fog)RUN.fog.fill(1);}else if(k==='hunt'){spawnHunters();}else if(k==='ignite'){if(MODE==='wild')for(const t of WILD_TREES)if(t.state==='ok'&&Math.hypot(t.x-P.x,t.z-P.z)<8)destroyTree(t,'fire',P.x,P.z);}else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
+    else if(k==='event5'){if(MODE==='wild'){S.t=Math.max(S.t,300);midEvent();}}else if(k==='boss'){const id=$('debugBossKind').value;if(MODE!=='wild'){AUDIO.init();$('ov').classList.add('hide');startBattle();}spawnBoss(id,true);}else if(k==='rage60'){if(MODE==='wild')startRage('debug',60);}else if(k==='exits'){if(MODE==='wild')for(const e of RUN.exits)openExit(e);}else if(k==='reveal'){if(RUN.fog)RUN.fog.fill(1);}else if(k==='hunt'){spawnHunters();}else if(k==='ignite'){if(MODE==='wild')for(const t of WILD_TREES)if(t.state==='ok'&&Math.hypot(t.x-P.x,t.z-P.z)<8)destroyTree(t,'fire',P.x,P.z);}else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
     else if(k==='killall'){for(const z of Z)if(z.hp>0&&Math.hypot(z.x-P.x,z.z-P.z)<30)hurt(z,99999,P.x,P.z,3,{noStack:1});}
     else if(k==='peace'){peace=!peace;say('怪物不动 '+(peace?'开':'关'));}
     else if(k==='tpboss'){if(RUN.boss?.hp>0)tp(RUN.boss.x,RUN.boss.z+6);}else if(k==='tpfort'){if(MODE==='wild'&&MAP.fort){const p=mapPos(MAP.fort,0,13);tp(...p);}}else if(k==='tpruin'){if(MODE==='wild'){const q=near(MAP.sites.filter(s=>s.kind==='ruin'));if(q)tp(q.x,q.z+3);}}else if(k==='sitebounds'){if(MODE==='wild')toggleSiteBounds();}else if(k==='tpx'){if(MODE==='wild')tp(EX.x,EX.z);}else if(k==='tpa'){const L=(W().altars||[]).filter(a=>!a.used);const a=near(L);if(a)tp(a.x,a.z);}
