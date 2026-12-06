@@ -90,7 +90,7 @@ body.touch .tb{display:flex}
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
 <div id="intro" class="hide"></div>
 <div id="loopFx"><div id="loopTxt"></div></div>
-<div id="ov"><div class="title-row"><img class="title-portrait" src="art/sanguo/zhuge_portrait.png" crossorigin="anonymous" alt="诸葛亮" id="titlePortrait"><h1 class="ttl">三国无双·幻想孔明传</h1></div>
+<div id="ov"><div class="title-row"><img class="title-portrait" src="art/sanguo/zhuge_portrait.png" crossorigin="anonymous" alt="诸葛亮"><h1 class="ttl">三国无双·幻想孔明传</h1></div>
 <div id="ldbar"><i></i></div><p id="tip">载入中…</p>
 
 <button id="go" disabled>载入中…</button></div>
@@ -214,12 +214,10 @@ const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_arche
 const YELLOW_MAP={goblin:'yellow_blade',gob_blade:'yellow_blade',gob_boar:'yellow_blade',gob_shield:'yellow_blade',gob_kid:'yellow_spear',gob_wolf:'yellow_spear',wolf_free:'yellow_spear',skeleton:'yellow_spear',gob_ghost:'yellow_spear',gob_archer:'yellow_archer',gob_thrower:'yellow_archer',gob_horn:'yellow_archer',gob_mage:'yellow_mage',gob_chief:'yellow_mage',gob_paladin:'yellow_blade',gob_thief:'yellow_blade'};
 const soldierKind=z=>z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
 const densityCount=n=>Math.max(1,Math.round(n*.4));
-const NEWHERO=/[?&]hero=new\b/.test(location.search);
-if(NEWHERO){const tp=document.getElementById('titlePortrait');if(tp)tp.src='art/sanguo/hero_portrait.png';}
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
 function imgTex(n,rep){const im=TXI[n];if(!im)return null;const t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;}
 async function loadArt(){
-  const [ri,rj,si,sj]=await Promise.all([loadImg(NEWHERO?'art/sanguo/hero.png':'art/sanguo/zhuge.png'),getJSON(NEWHERO?'art/sanguo/hero.json':'art/sanguo/zhuge.json'),loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);
+  const [ri,rj,si,sj]=await Promise.all([loadImg('art/sanguo/zhuge.png'),getJSON('art/sanguo/zhuge.json'),loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);
   if(!ri||!rj||!si||!sj)throw new Error('三国素材载入失败');
   const u=1.9/rj.front.idle[0][3];RIN={};
   for(const d of ['front','back','side']){RIN[d]={};for(const a in rj[d])RIN[d][a]=rj[d][a].map(([x,y,w,h,ax,ay])=>({t:crop(ri,x,y,w,h),w,h,ax,ay,u}));}
@@ -2090,7 +2088,7 @@ const BAG_SYS=(()=>{
         </div>`;
     }
 
-    modal.innerHTML=`<div class="bm-box"><img class="panel-portrait" src="${NEWHERO?'art/sanguo/hero_portrait.png':'art/sanguo/zhuge_portrait.png'}" crossorigin="anonymous" alt="诸葛亮">
+    modal.innerHTML=`<div class="bm-box"><img class="panel-portrait" src="art/sanguo/zhuge_portrait.png" crossorigin="anonymous" alt="诸葛亮">
       <div class="bm-hd">
         <div class="bm-tabs">
           <button class="bm-tab ${curTab==='bag'?'on':''}" data-tab="bag">背包</button>
