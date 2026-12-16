@@ -221,7 +221,7 @@ const BOSS_ART={},BOSS_FACES={};
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
 function imgTex(n,rep){const im=TXI[n];if(!im)return null;const t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;}
 async function loadArt(){
-  const [ri,rj,si,sj]=await Promise.all([loadImg('art/sanguo/zhuge.png'),getJSON('art/sanguo/zhuge.json'),loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);
+  const [ri,rj,si,sj]=await Promise.all([loadImg('art/sanguo/hero_gun.png'),getJSON('art/sanguo/hero_gun.json'),loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);
   if(!ri||!rj||!si||!sj)throw new Error('三国素材载入失败');
   const u=1.9/rj.front.idle[0][3];RIN={};
   for(const d of ['front','back','side']){RIN[d]={};for(const a in rj[d])RIN[d][a]=rj[d][a].map(([x,y,w,h,ax,ay])=>({t:crop(ri,x,y,w,h),w,h,ax,ay,u}));}
