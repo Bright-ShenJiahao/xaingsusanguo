@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>三国无双·幻想孔明传</title>
+<title>异世界突击</title>
 <link rel="icon" href="data:,">
 <style>
 @font-face{font-family:FCPix;src:url(fonts/fusion-pixel-12.woff2) format('woff2');}
@@ -93,7 +93,8 @@ body.touch .tb{display:flex}
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
 <div id="intro" class="hide"></div>
 <div id="loopFx"><div id="loopTxt"></div></div>
-<div id="ov"><div class="title-row"><img class="title-portrait" src="art/sanguo/zhuge_portrait.png" crossorigin="anonymous" alt="诸葛亮"><h1 class="ttl">三国无双·幻想孔明传</h1></div>
+<div id="ov"><div class="title-row"><img class="title-portrait" src="art/sanguo/hero_portrait.png" crossorigin="anonymous" alt="突击兵"><h1 class="ttl">异世界突击</h1></div>
+<p style="max-width:520px;margin:6px auto 0;color:#c8b898;font-size:14px;line-height:1.6;text-align:center">异世界军团入侵地球，被人类击退。<br>你是奉命反攻裂隙的突击兵，一个人杀进敌人的世界。</p>
 <div id="ldbar"><i></i></div><p id="tip">载入中…</p>
 <div id="factionSel" class="hide"></div>
 <button id="go" disabled>载入中…</button></div>
@@ -3218,7 +3219,7 @@ const BAG_SYS=(()=>{
         </div>`;
     }
 
-    modal.innerHTML=`<div class="bm-box"><img class="panel-portrait" src="art/sanguo/zhuge_portrait.png" crossorigin="anonymous" alt="诸葛亮">
+    modal.innerHTML=`<div class="bm-box"><img class="panel-portrait" src="art/sanguo/hero_portrait.png" crossorigin="anonymous" alt="突击兵">
       <div class="bm-hd">
         <div class="bm-tabs">
           <button class="bm-tab ${curTab==='bag'?'on':''}" data-tab="bag">背包</button>
