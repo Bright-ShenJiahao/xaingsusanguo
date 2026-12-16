@@ -2274,6 +2274,7 @@ WV.onStage=function(carry){
 WV.tick=function(dt){
  if(!running||P.hp<=0)return;
  if(WV.tempoT>0)WV.tempoT-=dt;
+ for(const z of Z)if(z.waveMob&&z.hp>0){z.st='chase';z.lx=P.x;z.lz=P.z;z.lostT=0;z.hx=P.x;z.hz=P.z;}
  for(let h=0;h<2;h++)wvFire(h,dt);
  wvHeliTick(dt);
  if(WV.phase==='ready'){WV.t-=dt;if(WV.t<=0)wvStartWave();}
