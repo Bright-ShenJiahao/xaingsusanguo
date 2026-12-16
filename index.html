@@ -216,7 +216,7 @@ const U=1.75/42;   // 1 像素 = 多少世界单位（主角待机约 42 像素�
 const SOLDIER_KEYS=['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free'];
 const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_archer',gob_horn:'wei_archer',gob_blade:'wei_spear',gob_kid:'wei_spear',gob_wolf:'wei_spear',wolf_free:'wei_spear',gob_boar:'rattan',gob_shield:'rattan',gob_chief:'rattan',gob_paladin:'rattan',gob_king:'rattan',skeleton:'rattan',gob_ghost:'wei_spear'};
 const YELLOW_MAP={goblin:'yellow_blade',gob_blade:'yellow_blade',gob_boar:'yellow_blade',gob_shield:'yellow_blade',gob_kid:'yellow_spear',gob_wolf:'yellow_spear',wolf_free:'yellow_spear',skeleton:'yellow_spear',gob_ghost:'yellow_spear',gob_archer:'yellow_archer',gob_thrower:'yellow_archer',gob_horn:'yellow_archer',gob_mage:'yellow_mage',gob_chief:'yellow_mage',gob_paladin:'yellow_blade',gob_thief:'yellow_blade'};
-const soldierKind=z=>['c1_vampire','c1_necro'].includes(z.k)?'wei_archer':z.k.startsWith('c1_')?'wei_sword':z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
+const soldierKind=z=>z.boss&&z.k.startsWith('c1_')?'wei_sword':['c1_vampire','c1_necro','c1_plague'].includes(z.k)?'wei_archer':z.k.startsWith('c1_')?'wei_sword':z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
 const densityCount=n=>Math.max(1,Math.round(n*.4));
 const BOSS_ART={},BOSS_FACES={};
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
@@ -230,10 +230,10 @@ async function loadArt(){
   const SD={};for(const k in sj){SD[k]={};const u=1.65/sj[k].idle0[3];for(const n in sj[k]){const [x,y,w,h,ax,ay]=sj[k][n];SD[k][n]={t:crop(si,x,y,w,h),w,h,ax,ay,u};}}
   for(const k of SOLDIER_KEYS)GOB[k]=SD[MAPK[k]||'wei_sword'];
   FXA.arrow=[SD.wei_archer.arrow.t];
-  {const [im,data]=await Promise.all([loadImg('art/sanguo/yellow/soldiers.png'),getJSON('art/sanguo/yellow/soldiers.json')]);if(!im||!data)throw new Error('黄巾兵图集载入失败');for(const k in data){if(k==='zhangjiao')continue;GOB[k]={};const u=1.65/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
   {const [im,data]=await Promise.all([loadImg('art/ch1/monsters.png'),getJSON('art/ch1/monsters.json')]);if(!im||!data)throw new Error('第一章怪物图集载入失败');const HH={skeleton:1.55,necromancer:1.8,gargoyle:2.0,vampire:1.95,werewolf:2.2},KK={skeleton:'c1_skeleton',necromancer:'c1_necro',gargoyle:'c1_gargoyle',vampire:'c1_vampire',werewolf:'c1_werewolf'};for(const k in data){const id=KK[k];GOB[id]={};const u=HH[k]/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[id][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
+  {const [im,data]=await Promise.all([loadImg('art/ch1/monsters2.png'),getJSON('art/ch1/monsters2.json')]);if(!im||!data)throw new Error('第一章怪物图集2载入失败');const HH={bride:1.8,plague:1.8,knight:2.0,digger:1.75},KK={bride:'c1_bride',plague:'c1_plague',knight:'c1_knight',digger:'c1_digger'};for(const k in data){const id=KK[k];GOB[id]={};const u=HH[k]/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[id][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
 
-  await Promise.all(['guanhai','zhangliang','zhangjiao','menghuo','zhurong','wutugu'].map(async id=>{
+  await Promise.all(['menghuo','zhurong','wutugu'].map(async id=>{
     const [im,data]=await Promise.all([loadImg(`art/sanguo/boss/${id}.png`),getJSON(`art/sanguo/boss/${id}.json`)]);
     if(!im||!data)throw new Error(id+' Boss 图集载入失败');
     const frames={},u=1.9/data.idle0[3];
@@ -498,7 +498,7 @@ const HALO=(()=>{const c=document.createElement('canvas');c.width=c.height=32;co
 
 /* ============ 敌人：四种敌军 ============ */
 const ZT={goblin:{hp:24,sp:1.9,r:.32,dmg:10,k:1},gob_kid:{hp:12,sp:3.6,r:.26,dmg:6,k:.9},gob_blade:{hp:55,sp:2.1,r:.34,dmg:14,k:1.05},gob_boar:{hp:180,sp:1.6,r:.6,dmg:24,k:1.15}};for(const [k,hp,sp,r,dmg,scale] of [['gob_king',2600,1.65,.95,32,1],['gob_thief',120,3.6,.3,0,1],['gob_merchant',1,0,.35,0,1],['gob_horn',45,2.8,.32,8,1],['gob_archer',28,2,.3,9,1],['gob_thrower',40,1.8,.34,12,.9],['gob_mage',45,1.6,.35,13,.85],['gob_wolf',65,3.4,.4,15,.85],['gob_shield',85,1.6,.4,14,.95],['gob_ghost',35,2.2,.33,10,.85],['gob_chief',220,1.6,.5,18,.8],['gob_paladin',320,1.5,.55,22,.5],['skeleton',35,2,.3,10,.7],['wolf_free',32,3.8,.35,10,.8]])ZT[k]={hp,sp,r,dmg,k:scale};ZT.dummy={hp:5000,sp:0,r:.4,dmg:0,k:1};
-Object.assign(ZT,{c1_skeleton:{hp:36,sp:2.2,r:.3,dmg:11,k:1},c1_werewolf:{hp:95,sp:3.5,r:.45,dmg:17,k:1.3},c1_vampire:{hp:70,sp:1.8,r:.35,dmg:14,k:1.1},c1_gargoyle:{hp:60,sp:2.7,r:.4,dmg:13,k:1.3},c1_necro:{hp:55,sp:1.5,r:.35,dmg:12,k:1.1},yellow_blade:{hp:44,sp:1.9,r:.34,dmg:13,k:1},yellow_spear:{hp:34,sp:1.85,r:.32,dmg:11,k:1},yellow_archer:{hp:26,sp:2,r:.3,dmg:9,k:1},yellow_mage:{hp:32,sp:1.7,r:.3,dmg:13,k:1},zhangjiao:{hp:1900,sp:1.4,r:.7,dmg:18,k:2.1}});
+Object.assign(ZT,{c1_bride:{hp:55,sp:3.0,r:.34,dmg:12,k:1.1},c1_plague:{hp:60,sp:1.7,r:.34,dmg:13,k:1.1},c1_knight:{hp:240,sp:1.5,r:.45,dmg:22,k:1.3},c1_digger:{hp:80,sp:1.7,r:.36,dmg:15,k:1.1},c1_skeleton:{hp:36,sp:2.2,r:.3,dmg:11,k:1},c1_werewolf:{hp:95,sp:3.5,r:.45,dmg:17,k:1.3},c1_vampire:{hp:70,sp:1.8,r:.35,dmg:14,k:1.1},c1_gargoyle:{hp:60,sp:2.7,r:.4,dmg:13,k:1.3},c1_necro:{hp:55,sp:1.5,r:.35,dmg:12,k:1.1},yellow_blade:{hp:44,sp:1.9,r:.34,dmg:13,k:1},yellow_spear:{hp:34,sp:1.85,r:.32,dmg:11,k:1},yellow_archer:{hp:26,sp:2,r:.3,dmg:9,k:1},yellow_mage:{hp:32,sp:1.7,r:.3,dmg:13,k:1}});
 
 /* ============ 状态 ============ */
 const CH=[],EX={x:0,z:0};let S,P,Z=[],B=[],FX=[],DROPS=[],running=false,keys={},mouse={x:0,y:0,down:false},stickL=null,stickR=null,mvx=0,mvz=0;
@@ -1079,15 +1079,14 @@ const ENDLESS_CFG={
   rattanFireNormalSec:4
 };
 const MAP_DEFS={
-  yellow:{id:'yellow',n:'黄巾战场',mobs:['yellow_blade','yellow_spear','yellow_archer','yellow_mage'],miniBosses:['guanhai','zhangliang'],mainBoss:'zhangjiao'},
+  yellow:{id:'yellow',n:'裂隙荒野',mobs:['c1_skeleton','c1_werewolf','c1_gargoyle','c1_necro','c1_vampire'],miniBosses:['wolfking'],mainBoss:'vampire'},
   nanman:{id:'nanman',n:'南蛮荒野',mobs:['gob_shield','gob_shield','gob_shield','gob_boar'],miniBosses:['menghuo','zhurong'],mainBoss:'wutugu'},
   wei:{id:'wei',n:'魏军战场',mobs:['goblin','gob_blade','gob_archer'],miniBosses:['dianwei'],mainBoss:'zhangliao'}
 };
 const MAP_KEYS=Object.keys(MAP_DEFS);
 const BOSS_DEFS={
-  guanhai:{id:'guanhai',n:'黄巾猛将·管亥',mini:true,k:'yellow_blade',scale:1.85,r:.75,hp:2800,sp:3.0,moves:['charge','roar','fan_sweep'],p2Move:'ring_wave',tip:'冲撞引向树墙可眩晕 · 翻滚越过战吼波'},
-  zhangliang:{id:'zhangliang',n:'人公将军·张梁',mini:true,k:'yellow_blade',scale:1.7,r:.68,hp:2700,sp:4.6,moves:['clones','chain_drops','blink'],p2Move:'fan_sweep',tip:'金色脚环是真身 · 分身一击消失'},
-  zhangjiao:{id:'zhangjiao',n:'天公将军·张角',mini:false,k:'zhangjiao',scale:1.9,r:.74,hp:5000,sp:2.4,moves:['thunder_field','fire_fans','summon'],p2Move:'chain_drops',lowMove:'safe_zone',summonKind:['yellow_blade','yellow_spear'],tip:'残血雷暴只有绿色地面安全圈可避'},
+  wolfking:{id:'wolfking',n:'狼人头领',mini:true,k:'c1_werewolf',scale:1.75,r:.7,hp:2800,sp:3.7,moves:['line_sweep','ring_wave','drop_circle'],p2Move:'jump_slam',tip:'高速冲锋与震荡波'},
+  vampire:{id:'vampire',n:'吸血鬼伯爵',mini:false,k:'c1_vampire',scale:1.7,r:.6,hp:5200,sp:3.1,moves:['line_sweep','fan_sweep','chain_drops','ring_wave'],p2Move:'track_lock',lowMove:'safe_zone',tip:'连斩与血雨 · 残血注意安全圈'},
   menghuo:{id:'menghuo',n:'南蛮王·孟获',mini:true,k:'gob_shield',scale:1.9,r:.8,hp:2900,sp:3.0,moves:['hammer_wave','spear'],p2Move:'jump_slam',tip:'七擒：倒下后会狂暴起身一次'},
   zhurong:{id:'zhurong',n:'火神后裔·祝融夫人',mini:true,k:'gob_shield',scale:1.7,r:.68,hp:2700,sp:3.6,moves:['boomerang','fire_beast','jump_slam'],p2Move:'fire_fans',tip:'飞刀去回都有伤害 · 火兽留下燃烧路径'},
   wutugu:{id:'wutugu',n:'藤甲妖将·兀突骨',mini:false,k:'gob_king',scale:2,r:.95,hp:5600,sp:2.65,moves:['rocks','summon','hammer_wave','jump_slam'],p2Move:'ring_wave',summonKind:['gob_shield'],tip:'火计累计破甲 / 冻结后击碎 · 破甲眩晕4秒'},
@@ -1105,8 +1104,7 @@ try{const b=JSON.parse(localStorage.getItem(BEST_KEY)||'null');if(b&&typeof b===
 function saveBest(){try{localStorage.setItem(BEST_KEY,JSON.stringify(BEST_REC));}catch(e){}}
 let RUN_META={stage:1,bossesKilled:0,lastMap:null,lastBossId:null,totalTime:0};
 function pickNextMap(exclude=null){
-  if(RUN_META.stage===1)return 'yellow';
-  if(RUN_META.stage===2)return 'nanman';
+  return 'yellow';
   const pool=MAP_KEYS.filter(k=>k!==exclude);
   return PICK(pool.length?pool:MAP_KEYS);
 }
@@ -2069,7 +2067,7 @@ function update(dt){
     if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}continue;}if(z.wakeAt!=null&&S.t>=z.wakeAt)wakeOne(z);if(isRaging(z)||(P.ex>0&&d<15))wakeOne(z);
     const seen=seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z));if(seen){if(z.st!=='chase')alertZ(z);z.lx=P.x;z.lz=P.z;z.lostT=0;}if(z.st==='chase'){for(let id=0;id<camps.length;id++){const c=camps[id];if(Math.hypot(z.x-c[0]-.5,z.z-c[1]-.5)<8)alertCamp(id);}if(!seen&&!isRaging(z)&&!(P.ex>0)&&(z.lostT=(z.lostT||0)+dt)>1){z.st='search';z.searchT=8;z.wx=z.lx??P.x;z.wz=z.lz??P.z;}}
     if(z.st==='chase'&&soldierKind(z)==='wei_archer'&&d<12){
-      if(d>=5){vx=dx/d*spd;vz=dz/d*spd;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=['yellow_mage','c1_vampire','c1_necro'].includes(z.k),speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:z.k==='yellow_mage'?'fireball':fire?'arcane_orb':null,color:z.k==='c1_vampire'?'#ff3040':z.k==='c1_necro'?'#60ff90':'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
+      if(d>=5){vx=dx/d*spd;vz=dz/d*spd;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=['yellow_mage','c1_vampire','c1_necro','c1_plague'].includes(z.k),speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:z.k==='yellow_mage'?'fireball':fire?'arcane_orb':null,color:z.k==='c1_vampire'?'#ff3040':z.k==='c1_necro'||z.k==='c1_plague'?'#60ff90':'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
     else if(z.st==='chase'){
       const f=d<2.2||targetDecoy?null:flowDir(z);if(f){vx=f[0]*spd;vz=f[1]*spd;}else{vx=dx/d*spd;vz=dz/d*spd;}}
     else if(z.st==='search'){z.searchT-=dt;const dx=z.wx-z.x,dz=z.wz-z.z,dd=Math.hypot(dx,dz);if(dd>.4){vx=dx/dd*spd*.55;vz=dz/dd*spd*.55;}else{const q=freeNear(z.lx??z.x,z.lz??z.z,3);if(q)[z.wx,z.wz]=q;}if(z.searchT<=0)z.st='ret';}
@@ -2156,10 +2154,10 @@ function wvStartWave(){
  WV.wave++;const boss=WV.wave%3===0;WV.boss=boss;WV.bossDead=false;WV.kills=0;
  RUN_META.stage=1+Math.floor((WV.wave-1)/3);
  WV.total=WV.toSpawn=boss?12:Math.round(18+WV.wave*4);WV.tm=boss?0:40;WV.spT=0;WV.phase='fight';if(!boss)for(let k=0;k<3;k++)wvSpawn(1);
- if(boss){spawnBoss(null,false,false);wvBig(`第 ${WV.wave} 波 · Boss 来袭`);}else wvBig(`第 ${WV.wave} 波`);
+ if(boss){const bid=(WV.wave/3)%2===1?'wolfking':'vampire';spawnBoss(bid,false,BOSS_DEFS[bid].mini);wvBig(`第 ${WV.wave} 波 · Boss 来袭`);}else wvBig(`第 ${WV.wave} 波`);
  AUDIO.sfx('pick_sp');
 }
-function wvPickKind(){const w=WV.wave,t=[['c1_skeleton',6]];if(w>=2)t.push(['c1_werewolf',3]);if(w>=2)t.push(['c1_gargoyle',2]);if(w>=3)t.push(['c1_necro',1.5]);if(w>=4)t.push(['c1_vampire',1.5]);let x=Math.random()*t.reduce((a,c)=>a+c[1],0);for(const [k,v] of t){x-=v;if(x<=0)return k;}return 'c1_skeleton';}
+function wvPickKind(){const w=WV.wave,t=[['c1_skeleton',4],['c1_digger',3],['c1_bride',2.5]];if(w>=2)t.push(['c1_werewolf',3],['c1_gargoyle',2]);if(w>=3)t.push(['c1_necro',1.5],['c1_plague',1.5],['c1_knight',1.5]);let x=Math.random()*t.reduce((a,c)=>a+c[1],0);for(const [k,v] of t){x-=v;if(x<=0)return k;}return 'c1_skeleton';}
 function wvNecro(dt){for(const z of Z){if(z.k!=='c1_necro'||z.hp<=0)continue;z.sumT=(z.sumT??4)-dt;if(z.sumT>0)continue;z.sumT=7;if(Z.filter(e=>e.hp>0&&e.summoned).length>=10)continue;z.atkT=.45;for(let i=0;i<2;i++){const q=freeNear(z.x,z.z,2.2);if(q){const c=mkGob('c1_skeleton',q[0],q[1],{st:'chase',hm:.6,native:true});c.waveMob=true;c.summoned=true;fxSpr('arcane_orb',q[0],.4,q[1],1.6,.4,'#60ff90');}}}}
 function wvSpawn(dt){
  WV.spT-=dt;if(WV.toSpawn<=0||WV.spT>0)return;
@@ -2467,7 +2465,7 @@ function spawnBoss(id=null,immediate=false,isMini=false){
  RUN_META.lastBossId=def.id;
  const ang=R(0,6.283),dist=immediate?7:11;
  const pos=freeNear(Math.max(5,Math.min(MW-5,P.x+Math.cos(ang)*dist)),Math.max(5,Math.min(MH-5,P.z+Math.sin(ang)*dist)),4)||[MW/2,MH/2];
- const g=mkGob(def.id==='zhangjiao'?'yellow_mage':def.k,...pos,{st:'chase',native:true});
+ const g=mkGob(def.k,...pos,{st:'chase',native:true});
  g.boss=true;g.bossId=def.id;g.bossName=def.n;g.isMini=isMini;g.bossDef=def;g.debugBoss=true;g.elite=true;
  const scaledHp=Math.round(def.hp*stageBossHpMul());
  g.hp=g.mhp=scaledHp;g.sp=def.sp;g.a.k=def.scale;g.r=def.r;
@@ -2829,7 +2827,7 @@ function weiBossTick(g,dt){
 
 // 六套独立图集的专属招式，共用地面预警与伤害接口。
 function atlasSummon(g,n=6){
- const kinds=g.bossDef.summonKind||['yellow_blade','yellow_spear'];
+ const kinds=g.bossDef.summonKind||['c1_skeleton'];
  const count=Math.min(n,10-Z.filter(z=>z.bossGuard&&z.hp>0).length);
  for(let i=0;i<count;i++){const a=i*Math.PI*2/Math.max(1,count),p=freeNear(g.x+Math.cos(a)*4,g.z+Math.sin(a)*4,2);if(p){const z=mkGob(PICK(kinds),...p,{st:'chase',native:true,hm:stageMobHpMul()});z.bossGuard=true;}}
 }
@@ -2880,7 +2878,7 @@ function executeAtlasMove(g,q){
  if(q.kind==='clones'){
   for(const c of Z.filter(z=>z.cloneOwner===g)){removeWarning(c.cloneAction?.w);c.hp=0;c.dieT=2;dropActor(c.a);}
   vfxBurst(g.x,.5,g.z,'#ffe287',3.0,.4);
-  for(let i=0;i<2;i++){const p=freeNear(g.x+(i?3:-3),g.z+2,2);if(!p)continue;const c=mkGob('yellow_blade',...p,{st:'chase',native:true});c.clone=true;c.cloneOwner=g;c.frames=g.frames;c.a.k=g.a.k;c.hp=c.mhp=1;c.sp=3.8;c.cloneCd=1.2+i*.4;c.cloneLife=14;}
+  for(let i=0;i<2;i++){const p=freeNear(g.x+(i?3:-3),g.z+2,2);if(!p)continue;const c=mkGob('c1_skeleton',...p,{st:'chase',native:true});c.clone=true;c.cloneOwner=g;c.frames=g.frames;c.a.k=g.a.k;c.hp=c.mhp=1;c.sp=3.8;c.cloneCd=1.2+i*.4;c.cloneLife=14;}
   return true;
  }
  if(q.kind==='hammer_wave'){
