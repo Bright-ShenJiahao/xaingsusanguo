@@ -216,7 +216,7 @@ const U=1.75/42;   // 1 像素 = 多少世界单位（主角待机约 42 像素�
 const SOLDIER_KEYS=['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free'];
 const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_archer',gob_horn:'wei_archer',gob_blade:'wei_spear',gob_kid:'wei_spear',gob_wolf:'wei_spear',wolf_free:'wei_spear',gob_boar:'rattan',gob_shield:'rattan',gob_chief:'rattan',gob_paladin:'rattan',gob_king:'rattan',skeleton:'rattan',gob_ghost:'wei_spear'};
 const YELLOW_MAP={goblin:'yellow_blade',gob_blade:'yellow_blade',gob_boar:'yellow_blade',gob_shield:'yellow_blade',gob_kid:'yellow_spear',gob_wolf:'yellow_spear',wolf_free:'yellow_spear',skeleton:'yellow_spear',gob_ghost:'yellow_spear',gob_archer:'yellow_archer',gob_thrower:'yellow_archer',gob_horn:'yellow_archer',gob_mage:'yellow_mage',gob_chief:'yellow_mage',gob_paladin:'yellow_blade',gob_thief:'yellow_blade'};
-const soldierKind=z=>z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
+const soldierKind=z=>['c1_vampire','c1_necro'].includes(z.k)?'wei_archer':z.k.startsWith('c1_')?'wei_sword':z.k==='yellow_spear'?'wei_spear':['yellow_archer','yellow_mage'].includes(z.k)?'wei_archer':z.k.startsWith('yellow_')||z.k==='zhangjiao'?'yellow':MAPK[z.k]||'wei_sword';
 const densityCount=n=>Math.max(1,Math.round(n*.4));
 const BOSS_ART={},BOSS_FACES={};
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={},BATTLE_PROP={},BATTLE_TXD={};
@@ -231,6 +231,7 @@ async function loadArt(){
   for(const k of SOLDIER_KEYS)GOB[k]=SD[MAPK[k]||'wei_sword'];
   FXA.arrow=[SD.wei_archer.arrow.t];
   {const [im,data]=await Promise.all([loadImg('art/sanguo/yellow/soldiers.png'),getJSON('art/sanguo/yellow/soldiers.json')]);if(!im||!data)throw new Error('黄巾兵图集载入失败');for(const k in data){if(k==='zhangjiao')continue;GOB[k]={};const u=1.65/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
+  {const [im,data]=await Promise.all([loadImg('art/ch1/monsters.png'),getJSON('art/ch1/monsters.json')]);if(!im||!data)throw new Error('第一章怪物图集载入失败');const HH={skeleton:1.55,necromancer:1.8,gargoyle:2.0,vampire:1.95,werewolf:2.2},KK={skeleton:'c1_skeleton',necromancer:'c1_necro',gargoyle:'c1_gargoyle',vampire:'c1_vampire',werewolf:'c1_werewolf'};for(const k in data){const id=KK[k];GOB[id]={};const u=HH[k]/data[k].idle0[3];for(const n in data[k]){const [x,y,w,h,ax,ay]=data[k][n];GOB[id][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}
 
   await Promise.all(['guanhai','zhangliang','zhangjiao','menghuo','zhurong','wutugu'].map(async id=>{
     const [im,data]=await Promise.all([loadImg(`art/sanguo/boss/${id}.png`),getJSON(`art/sanguo/boss/${id}.json`)]);
@@ -497,7 +498,7 @@ const HALO=(()=>{const c=document.createElement('canvas');c.width=c.height=32;co
 
 /* ============ 敌人：四种敌军 ============ */
 const ZT={goblin:{hp:24,sp:1.9,r:.32,dmg:10,k:1},gob_kid:{hp:12,sp:3.6,r:.26,dmg:6,k:.9},gob_blade:{hp:55,sp:2.1,r:.34,dmg:14,k:1.05},gob_boar:{hp:180,sp:1.6,r:.6,dmg:24,k:1.15}};for(const [k,hp,sp,r,dmg,scale] of [['gob_king',2600,1.65,.95,32,1],['gob_thief',120,3.6,.3,0,1],['gob_merchant',1,0,.35,0,1],['gob_horn',45,2.8,.32,8,1],['gob_archer',28,2,.3,9,1],['gob_thrower',40,1.8,.34,12,.9],['gob_mage',45,1.6,.35,13,.85],['gob_wolf',65,3.4,.4,15,.85],['gob_shield',85,1.6,.4,14,.95],['gob_ghost',35,2.2,.33,10,.85],['gob_chief',220,1.6,.5,18,.8],['gob_paladin',320,1.5,.55,22,.5],['skeleton',35,2,.3,10,.7],['wolf_free',32,3.8,.35,10,.8]])ZT[k]={hp,sp,r,dmg,k:scale};ZT.dummy={hp:5000,sp:0,r:.4,dmg:0,k:1};
-Object.assign(ZT,{yellow_blade:{hp:44,sp:1.9,r:.34,dmg:13,k:1},yellow_spear:{hp:34,sp:1.85,r:.32,dmg:11,k:1},yellow_archer:{hp:26,sp:2,r:.3,dmg:9,k:1},yellow_mage:{hp:32,sp:1.7,r:.3,dmg:13,k:1},zhangjiao:{hp:1900,sp:1.4,r:.7,dmg:18,k:2.1}});
+Object.assign(ZT,{c1_skeleton:{hp:36,sp:2.2,r:.3,dmg:11,k:1},c1_werewolf:{hp:95,sp:3.5,r:.45,dmg:17,k:1.3},c1_vampire:{hp:70,sp:1.8,r:.35,dmg:14,k:1.1},c1_gargoyle:{hp:60,sp:2.7,r:.4,dmg:13,k:1.3},c1_necro:{hp:55,sp:1.5,r:.35,dmg:12,k:1.1},yellow_blade:{hp:44,sp:1.9,r:.34,dmg:13,k:1},yellow_spear:{hp:34,sp:1.85,r:.32,dmg:11,k:1},yellow_archer:{hp:26,sp:2,r:.3,dmg:9,k:1},yellow_mage:{hp:32,sp:1.7,r:.3,dmg:13,k:1},zhangjiao:{hp:1900,sp:1.4,r:.7,dmg:18,k:2.1}});
 
 /* ============ 状态 ============ */
 const CH=[],EX={x:0,z:0};let S,P,Z=[],B=[],FX=[],DROPS=[],running=false,keys={},mouse={x:0,y:0,down:false},stickL=null,stickR=null,mvx=0,mvz=0;
@@ -2068,7 +2069,7 @@ function update(dt){
     if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}continue;}if(z.wakeAt!=null&&S.t>=z.wakeAt)wakeOne(z);if(isRaging(z)||(P.ex>0&&d<15))wakeOne(z);
     const seen=seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z));if(seen){if(z.st!=='chase')alertZ(z);z.lx=P.x;z.lz=P.z;z.lostT=0;}if(z.st==='chase'){for(let id=0;id<camps.length;id++){const c=camps[id];if(Math.hypot(z.x-c[0]-.5,z.z-c[1]-.5)<8)alertCamp(id);}if(!seen&&!isRaging(z)&&!(P.ex>0)&&(z.lostT=(z.lostT||0)+dt)>1){z.st='search';z.searchT=8;z.wx=z.lx??P.x;z.wz=z.lz??P.z;}}
     if(z.st==='chase'&&soldierKind(z)==='wei_archer'&&d<12){
-      if(d>=5){vx=dx/d*spd;vz=dz/d*spd;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=z.k==='yellow_mage',speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:fire?'fireball':null,color:'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
+      if(d>=5){vx=dx/d*spd;vz=dz/d*spd;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=['yellow_mage','c1_vampire','c1_necro'].includes(z.k),speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:z.k==='yellow_mage'?'fireball':fire?'arcane_orb':null,color:z.k==='c1_vampire'?'#ff3040':z.k==='c1_necro'?'#60ff90':'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
     else if(z.st==='chase'){
       const f=d<2.2||targetDecoy?null:flowDir(z);if(f){vx=f[0]*spd;vz=f[1]*spd;}else{vx=dx/d*spd;vz=dz/d*spd;}}
     else if(z.st==='search'){z.searchT-=dt;const dx=z.wx-z.x,dz=z.wz-z.z,dd=Math.hypot(dx,dz);if(dd>.4){vx=dx/dd*spd*.55;vz=dz/dd*spd*.55;}else{const q=freeNear(z.lx??z.x,z.lz??z.z,3);if(q)[z.wx,z.wz]=q;}if(z.searchT<=0)z.st='ret';}
@@ -2158,13 +2159,15 @@ function wvStartWave(){
  if(boss){spawnBoss(null,false,false);wvBig(`第 ${WV.wave} 波 · Boss 来袭`);}else wvBig(`第 ${WV.wave} 波`);
  AUDIO.sfx('pick_sp');
 }
+function wvPickKind(){const w=WV.wave,t=[['c1_skeleton',6]];if(w>=2)t.push(['c1_werewolf',3]);if(w>=2)t.push(['c1_gargoyle',2]);if(w>=3)t.push(['c1_necro',1.5]);if(w>=4)t.push(['c1_vampire',1.5]);let x=Math.random()*t.reduce((a,c)=>a+c[1],0);for(const [k,v] of t){x-=v;if(x<=0)return k;}return 'c1_skeleton';}
+function wvNecro(dt){for(const z of Z){if(z.k!=='c1_necro'||z.hp<=0)continue;z.sumT=(z.sumT??4)-dt;if(z.sumT>0)continue;z.sumT=7;if(Z.filter(e=>e.hp>0&&e.summoned).length>=10)continue;z.atkT=.45;for(let i=0;i<2;i++){const q=freeNear(z.x,z.z,2.2);if(q){const c=mkGob('c1_skeleton',q[0],q[1],{st:'chase',hm:.6,native:true});c.waveMob=true;c.summoned=true;fxSpr('arcane_orb',q[0],.4,q[1],1.6,.4,'#60ff90');}}}}
 function wvSpawn(dt){
  WV.spT-=dt;if(WV.toSpawn<=0||WV.spT>0)return;
  const cap=WV.boss?6:Math.min(60,22+WV.wave*3);if(wvAlive()>=cap)return;
  WV.spT=WV.boss?2.2:Math.max(.5,1.1-WV.wave*.04);
  const n=Math.min(WV.toSpawn,WV.boss?2:3+(WV.wave>2?1:0)+(WV.wave>5?1:0)+(WV.wave>8?1:0),cap-wvAlive());
  for(let i=0;i<n;i++){const a=R(0,6.283),d=R(14,20),p=freeNear(Math.max(4,Math.min(MW-4,P.x+Math.cos(a)*d)),Math.max(4,Math.min(MH-4,P.z+Math.sin(a)*d)),3);
-  if(p){mkGob(pickK(),p[0],p[1],{st:'chase',hm:stageMobHpMul()*(1+WV.wave*.05),native:true}).waveMob=true;WV.toSpawn--;}}
+  if(p){mkGob(wvPickKind(),p[0],p[1],{st:'chase',hm:stageMobHpMul()*(1+WV.wave*.05),native:true}).waveMob=true;WV.toSpawn--;}}
 }
 function wvRetreat(){for(const z of Z)if(z.hp>0&&!z.npc&&!z.boss){z.hp=0;z.dieT=3;}}
 function wvCallHeli(tier){
@@ -2276,14 +2279,14 @@ WV.tick=function(dt){
  if(WV.tempoT>0)WV.tempoT-=dt;
  for(const z of Z)if(z.waveMob&&z.hp>0){z.st='chase';z.lx=P.x;z.lz=P.z;z.lostT=0;z.hx=P.x;z.hz=P.z;}
  for(let h=0;h<2;h++)wvFire(h,dt);
- wvHeliTick(dt);
+ wvHeliTick(dt);wvNecro(dt);
  if(WV.phase==='ready'){WV.t-=dt;if(WV.t<=0)wvStartWave();}
  else if(WV.phase==='fight'){
   if(!WV.boss)WV.tm-=dt;wvSpawn(dt);
   const alive=wvAlive(),bossAlive=RUN.boss&&RUN.boss.hp>0;
   const cleared=WV.toSpawn<=0&&alive===0&&(!WV.boss||(WV.bossDead&&!bossAlive));
   if(cleared||(!WV.boss&&WV.tm<=0)||(WV.boss&&WV.bossDead&&!bossAlive)){
-   const kr=WV.kills/Math.max(1,WV.total);wvRetreat();
+   const kr=Math.min(1,WV.kills/Math.max(1,WV.total));wvRetreat();
    const tier=WV.boss?3:kr>=.8?2:kr>=.5?1:0;WV.kr=kr;
    if(!cleared&&!WV.boss)wvBig('敌军撤退');wvCallHeli(tier);}
  }
@@ -2343,7 +2346,7 @@ function draw(dt){
   setFrame(P.a,f,flip);P.a.s.position.set(P.x,0,P.z);P.a.sh.position.set(P.x,.02,P.z);P.a.s.material.opacity=P.inv>0&&P.dt<=0&&P.hp>0&&(S.t*20|0)%2?.35:1;
   // 敌军
   for(const z of Z){const G=z.frames||GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?(G.windup1&&z.atkT<.32?'windup1':'windup'):(G.strike1&&z.atkT<.09?'strike1':'strike');else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
-    if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';z.facingX=(z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x)?-1:1;setFrame(z.a,G[z.hp<=0?n:z.reviveT>0?z.bossAnim:z.hit>0?'hurt':z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#dcc3ff':z.paraT>0?'#fff088':z.wetT>0?'#88ddff':z.slowT>0?'#e5d5ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
+    if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';z.facingX=(z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x)?-1:1;setFrame(z.a,G[z.hp<=0?n:z.reviveT>0?z.bossAnim:z.hit>0?'hurt':z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=(z.jumpH||0)+(z.k==='c1_gargoyle'&&z.hp>0?.9+Math.sin(S.t*4+z.ph)*.12:0);if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#dcc3ff':z.paraT>0?'#fff088':z.wetT>0?'#88ddff':z.slowT>0?'#e5d5ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
   drawMapRoles();
   // 镜头
   // 镜头只跟主角，不再随瞄准方向摆动；位置按渲染像素对齐，避免像素画面跟随时闪烁（减少头晕）
