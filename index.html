@@ -2068,7 +2068,7 @@ function update(dt){
     if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}continue;}if(z.wakeAt!=null&&S.t>=z.wakeAt)wakeOne(z);if(isRaging(z)||(P.ex>0&&d<15))wakeOne(z);
     const seen=seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z));if(seen){if(z.st!=='chase')alertZ(z);z.lx=P.x;z.lz=P.z;z.lostT=0;}if(z.st==='chase'){for(let id=0;id<camps.length;id++){const c=camps[id];if(Math.hypot(z.x-c[0]-.5,z.z-c[1]-.5)<8)alertCamp(id);}if(!seen&&!isRaging(z)&&!(P.ex>0)&&(z.lostT=(z.lostT||0)+dt)>1){z.st='search';z.searchT=8;z.wx=z.lx??P.x;z.wz=z.lz??P.z;}}
     if(z.st==='chase'&&soldierKind(z)==='wei_archer'&&d<12){
-      if(d<5){vx=-dx/d*spd*.7;vz=-dz/d*spd*.7;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=z.k==='yellow_mage',speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:fire?'fireball':null,color:'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
+      if(d>=5){vx=dx/d*spd;vz=dz/d*spd;}if(z.atk<=0&&seen){z.atk=z.k==='yellow_mage'?2.4:2;z.atkT=.45;const a=Math.atan2(dz,dx),fire=z.k==='yellow_mage',speed=fire?5.5:8;later(.3,()=>{if(z.hp>0&&!(z.frzT>0))addEnemyProjectile({arrow:!fire,anim:fire?'fireball':null,color:'#ffffff',size:fire?1.1:.8,x:z.x,z:z.z,vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,dmg:Math.round(ZT[z.k].dmg*stageMobDmgMul()),life:3});});}}
     else if(z.st==='chase'){
       const f=d<2.2||targetDecoy?null:flowDir(z);if(f){vx=f[0]*spd;vz=f[1]*spd;}else{vx=dx/d*spd;vz=dz/d*spd;}}
     else if(z.st==='search'){z.searchT-=dt;const dx=z.wx-z.x,dz=z.wz-z.z,dd=Math.hypot(dx,dz);if(dd>.4){vx=dx/dd*spd*.55;vz=dz/dd*spd*.55;}else{const q=freeNear(z.lx??z.x,z.lz??z.z,3);if(q)[z.wx,z.wz]=q;}if(z.searchT<=0)z.st='ret';}
@@ -2130,7 +2130,7 @@ const WP={
  tempo:{n:'联动',d:'换弹后 3 秒射速 +30%',max:3},rate:{n:'射速提升',d:'射速 +12%',max:4},dmg:{n:'火力强化',d:'伤害 +12%',max:5},
  crit:{n:'暴击',d:'暴击率 +8%，暴伤 1.8 倍',max:4},ms:{n:'轻装',d:'移动速度 +8%',max:3},hp:{n:'强化护甲',d:'最大生命 +20 并回复 20',max:5},
  killheal:{n:'战场急救',d:'击杀回复 1 点生命',max:3},roll:{n:'战术翻滚',d:'翻滚冷却 -15%',max:3},blast:{n:'爆破专家',d:'爆炸半径 +20%',max:3},
- pierce:{n:'穿甲弹',d:'子弹多穿透 1 个敌人',max:2},chain:{n:'强化电弧',d:'电弧连锁数 +1',max:3},pellets:{n:'加粗弹丸',d:'霰弹弹丸 +2',max:3}};
+ pierce:{n:'穿甲弹',d:'子弹多穿透 1 个敌人',max:2},chain:{n:'强化电弧',d:'电弧连锁数 +1',max:3},smgup:{n:'冲锋枪改装',d:'冲锋枪伤害+25%、射速+10%、弹匣+8',max:5},pellets:{n:'加粗弹丸',d:'霰弹弹丸 +2',max:3}};
 const WV={on:true,hold:[0,0],hand:['smg',null],A:[null,null],picks:0,items:[null,null,null],pv:{},lvB:0,wave:0,phase:'ready',t:3,tm:0,toSpawn:0,total:0,kills:0,spT:0,boss:false,bossDead:false,
  crate:null,heli:null,hidden:[],modal:null,killCt:0,tempoT:0,mapSeen:null,rstT:0};
 const wvHud=document.createElement('div');wvHud.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;font:14px FCPix,monospace;color:#f2e6c8;text-shadow:1px 1px #000';
@@ -2138,7 +2138,7 @@ wvHud.innerHTML='<div id="wvTop" style="position:absolute;top:34px;left:50%;tran
 document.body.appendChild(wvHud);
 const wvDlg=document.createElement('div');wvDlg.style.cssText='display:none;position:fixed;inset:0;z-index:30;background:#000a;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:FCPix,monospace;color:#f2e6c8';document.body.appendChild(wvDlg);
 function wvBig(t){const e=$('wvBig');e.textContent=t;e.style.opacity=1;clearTimeout(wvBig.h);wvBig.h=setTimeout(()=>e.style.opacity=0,2200);}
-const wvCap=(h)=>{const A=WV.A[h];return Math.round(WD[WV.hand[h]].mag*(1+.25*(WV.pv.mag||0)));};
+const wvCap=(h)=>{const A=WV.A[h];return Math.round((WD[WV.hand[h]].mag+(WV.hand[h]==='smg'?8*(WV.pv.smgup||0):0))*(1+.25*(WV.pv.mag||0)));};
 const wvResCap=(h)=>Math.round(WD[WV.hand[h]].res*(1+.3*(WV.pv.res||0)));
 function wvEquip(h,id){WV.hand[h]=id;WV.A[h]={mag:Math.round(WD[id].mag*(1+.25*(WV.pv.mag||0))),res:Math.round(WD[id].res*(1+.3*(WV.pv.res||0))),rl:0,cd:0,bonus:0};}
 function wvReset(){WV.hold=[0,0];WV.hand=['smg',null];WV.A=[null,null];WV.picks=0;WV.items=[null,null,null];WV.pv={};WV.lvB=0;WV.wave=0;WV.phase='ready';WV.t=3;WV.kills=0;WV.killCt=0;WV.tempoT=0;wvEquip(0,'smg');}
@@ -2187,10 +2187,10 @@ function wvRefill(f){for(let h=0;h<2;h++){const A=WV.A[h];if(!A)continue;A.res=M
  for(const it of WV.items)if(it)it.n=Math.min(WI[it.id].cnt,it.n+Math.ceil(WI[it.id].cnt*f));}
 function wvPickCards(n,good){
  const pool=[];
- if(WV.picks<2)for(const id in WD)if(!WV.hand.includes(id))pool.push({t:'w',id,w:4});
+ if(WV.picks<1)for(const id in WD)if(!WV.hand.includes(id))pool.push({t:'w',id,w:4});
  for(const id in WI){const own=WV.items.find(i=>i&&i.id===id);if(own||WV.items.includes(null))pool.push({t:'i',id,w:2});}
- for(const id in WP){const lv=WV.pv[id]||0;if(lv>=WP[id].max)continue;if(id==='chain'&&!WV.hand.includes('arc'))continue;if(id==='pellets'&&!WV.hand.includes('shotgun'))continue;if(id==='blast'&&!WV.hand.some(w=>w==='gl')&&!WV.items.some(i=>i&&['grenade','rocket','frost'].includes(i.id)))continue;pool.push({t:'p',id,w:3});}
- const out=[];if(WV.picks<2){const ws=pool.filter(c=>c.t==='w');if(ws.length)out.push(ws.splice(Math.floor(Math.random()*ws.length),1)[0]);pool.splice(pool.indexOf(out[0]),1);}
+ for(const id in WP){const lv=WV.pv[id]||0;if(lv>=WP[id].max)continue;if(id==='chain'&&!WV.hand.includes('arc'))continue;if(id==='smgup'&&!WV.hand.includes('smg'))continue;if(id==='pellets'&&!WV.hand.includes('shotgun'))continue;if(id==='blast'&&!WV.hand.some(w=>w==='gl')&&!WV.items.some(i=>i&&['grenade','rocket','frost'].includes(i.id)))continue;pool.push({t:'p',id,w:3});}
+ const out=[];if(WV.picks<1){const ws=pool.filter(c=>c.t==='w');if(ws.length)out.push(ws.splice(Math.floor(Math.random()*ws.length),1)[0]);pool.splice(pool.indexOf(out[0]),1);}
  while(out.length<n&&pool.length){let tot=pool.reduce((a,c)=>a+c.w,0),r=Math.random()*tot,j=0;for(;j<pool.length;j++){r-=pool[j].w;if(r<=0)break;}out.push(pool.splice(Math.min(j,pool.length-1),1)[0]);}
  return out;
 }
@@ -2199,18 +2199,18 @@ function wvCardInfo(c){if(c.t==='w'){const d=WD[c.id];return {tag:'武器',c:d.c
  const d=WP[c.id],lv=WV.pv[c.id]||0;return {tag:'强化',c:'#d8e4ff',n:d.n+(lv?` Lv${lv+1}`:''),d:d.d};}
 function wvApply(c){
  if(c.t==='w'){
-  if(WV.picks===0){wvEquip(0,c.id);WV.picks=1;say('已装备 '+WD[c.id].n+'（左键）');return;}
-  const old=WV.hand[0],oa=WV.A[0];wvEquip(0,c.id);WV.hand[1]=old;WV.A[1]=oa;WV.picks=2;say(`${WD[c.id].n} 在左键，${WD[old].n} 移到右键`);return;}
+  WV.picks=1;wvChooseHand(c.id);return 'hand';}
  if(c.t==='i'){const own=WV.items.find(i=>i&&i.id===c.id);if(own)own.n=WI[c.id].cnt;else{const k=WV.items.indexOf(null);WV.items[k]={id:c.id,n:WI[c.id].cnt};say(`${WI[c.id].n} → 按键 ${k+1}`);}return;}
  const id=c.id,lv=WV.pv[id]=(WV.pv[id]||0)+1;
  if(id==='ms')P.g.ms=(P.g.ms||0)+.08;if(id==='roll')P.g.dashCd=(P.g.dashCd||0)+.15;if(id==='killheal')P.g.killHeal=(P.g.killHeal||0)+1;
  if(id==='hp'){P.mhp+=20;P.hp=Math.min(P.mhp,P.hp+20);}
+ if(id==='smgup')for(let h=0;h<2;h++)if(WV.hand[h]==='smg'&&WV.A[h])WV.A[h].mag+=8;
  if(id==='mag')for(let h=0;h<2;h++)if(WV.A[h])WV.A[h].mag+=Math.round(WD[WV.hand[h]].mag*.25);
 }
 function wvChooseHand(id){
- const names=h=>WV.hand[h]?`替换 ${WD[WV.hand[h]].n}`:'（空）';
+ const names=h=>h===0?'冲锋枪移到右键':'冲锋枪留在左键';
  wvDlg.innerHTML=`<div style="font-size:22px">新武器：${WD[id].n} · 装到哪只手？</div><div style="display:flex;gap:16px"><button class="wvb" data-h="0">左键<br>${names(0)}</button><button class="wvb" data-h="1">右键<br>${names(1)}</button></div>`;
- wvStyleBtns();wvDlg.querySelectorAll('.wvb').forEach(b=>b.onclick=()=>{wvEquip(+b.dataset.h,id);say(`已装备 ${WD[id].n}`);WV.modal.next();});
+ wvStyleBtns();wvDlg.querySelectorAll('.wvb').forEach(b=>b.onclick=()=>{{const h=+b.dataset.h;if(h===0){WV.hand[1]='smg';WV.A[1]=WV.A[0];}wvEquip(h,id);}say(`已装备 ${WD[id].n}`);WV.modal.next();});
  WV.modal.hand=true;
 }
 function wvStyleBtns(){wvDlg.querySelectorAll('.wvb').forEach(b=>b.style.cssText='width:200px;min-height:120px;background:#2a2218;color:#f2e6c8;border:2px solid #b08848;font:15px FCPix,monospace;cursor:pointer;padding:10px;line-height:1.6');}
@@ -2229,7 +2229,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyR')for(let h=0;h<2;h++)wvReload(h);
 },true);
 function wvReload(h){const A=WV.A[h];if(!A||A.rl>0||A.res<=0||A.mag>=wvCap(h))return;A.rl=WD[WV.hand[h]].rl*Math.max(.35,1-.25*(WV.pv.rl||0));}
-function wvDmg(base,h){const pv=WV.pv;let d=base*(1+WV.lvB)*(1+.12*(pv.dmg||0));const A=h>=0?WV.A[h]:null;
+function wvDmg(base,h){const pv=WV.pv;let d=base*(1+WV.lvB)*(1+.12*(pv.dmg||0));const A=h>=0?WV.A[h]:null;if(h>=0&&WV.hand[h]==='smg')d*=1+.25*(pv.smgup||0);
  if(A){if(A.bonus>0)d*=1+.4*(pv.fullmag||0);if(A.mag<=5&&pv.laststand)d*=1+.5*pv.laststand;}
  if(Math.random()<.05+.08*(pv.crit||0))d*=1.8;return d;}
 function wvExplode(x,z,r,dmg,el='fire'){r*=1+.2*(WV.pv.blast||0);fxSpr(el==='ice'?'frost_nova':'fire_impact',x,.5,z,r*2,.45);vfxBurst(x,.5,z,el==='ice'?'#9be8ff':'#ff9a50',r,.4);AUDIO.sfx(BOOM_SFX[EL[el]?.si||0]);area(x,z,r,dmg,7,{el,st:el==='ice'?100:15});}
@@ -2248,7 +2248,7 @@ function wvFire(h,dt){
  A.cd-=dt;if(!WV.hold[h]||A.cd>0)return;
  if(A.mag<=0){wvReload(h);if(A.rl<=0&&A.res<=0&&!A.empty){A.empty=1;say('弹药耗尽！等待补给');}return;}
  A.mag--;A.empty=0;if(A.bonus>0)A.bonus--;
- A.cd=w.rate/((1+.12*(pv.rate||0))*(WV.tempoT>0?1+.3*pv.tempo:1));
+ A.cd=w.rate/((1+.12*(pv.rate||0))*(WV.hand[h]==='smg'?1+.1*(pv.smgup||0):1)*(WV.tempoT>0?1+.3*pv.tempo:1));
  const id=WV.hand[h],a=aimAt(P.aim),pier=pv.pierce||0;P.castT=.22;P.aimDirT=.3;
  vfxBurst(P.x+Math.cos(a)*.9,1,P.z+Math.sin(a)*.9,w.c,.45,.08);
  const snd=(id==='shotgun'||id==='gl')?BIG_SFX:CAST_SFX;AUDIO.sfx(snd[EL[w.el].si]);if(MODE==='wild')noise(16);
