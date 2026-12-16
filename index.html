@@ -990,7 +990,7 @@ const AUDIO=(()=>{
   function stopMp3(){if(mp3){mp3.pause();}}
   function startMp3(){const src=MP3S[BGMSEL];if(!src)return;if(!mp3){mp3=new Audio();mp3.crossOrigin='anonymous';mp3.loop=true;}if(mp3Src!==src){mp3.src=src;mp3Src=src;}if(!mp3Node&&ctx){try{mp3Node=ctx.createMediaElementSource(mp3);mp3Node.connect(bgmBus);}catch(e){}}mp3.play().catch(()=>{});}
   function setBgmSel(v){BGMSEL=v;try{localStorage.setItem('arcane_bgmsel',v);}catch(e){}const w=wantBgm;if(curBgm){stopInst(curBgm,.3);curBgm=null;}stopMp3();if(w)playBgm(w);}
-  function playBgm(name){
+  function playBgm(name){return;
     wantBgm=name;
     if(!ctx)return;
     if(MP3S[BGMSEL]&&(name==='camp'||name==='wild')){if(curBgm){stopInst(curBgm,MUSIC.fadeSec);curBgm=null;}startMp3();return;}
@@ -2154,15 +2154,15 @@ function wvAlive(){return Z.filter(e=>e.hp>0&&!e.npc&&!e.boss).length;}
 function wvStartWave(){
  WV.wave++;const boss=WV.wave%5===0;WV.boss=boss;WV.bossDead=false;WV.kills=0;
  RUN_META.stage=1+Math.floor((WV.wave-1)/5);
- WV.total=WV.toSpawn=boss?12:Math.round(10+WV.wave*3.2);WV.tm=boss?0:60;WV.spT=0;WV.phase='fight';
+ WV.total=WV.toSpawn=boss?12:Math.round(24+WV.wave*6);WV.tm=boss?0:60;WV.spT=0;WV.phase='fight';
  if(boss){spawnBoss(null,false,false);wvBig(`第 ${WV.wave} 波 · Boss 来袭`);}else wvBig(`第 ${WV.wave} 波`);
  AUDIO.sfx('pick_sp');
 }
 function wvSpawn(dt){
  WV.spT-=dt;if(WV.toSpawn<=0||WV.spT>0)return;
- const cap=WV.boss?6:Math.min(34,10+WV.wave*2);if(wvAlive()>=cap)return;
- WV.spT=WV.boss?2.2:Math.max(.7,1.8-WV.wave*.06);
- const n=Math.min(WV.toSpawn,WV.boss?2:2+(WV.wave>3?1:0)+(WV.wave>7?1:0),cap-wvAlive());
+ const cap=WV.boss?6:Math.min(60,22+WV.wave*3);if(wvAlive()>=cap)return;
+ WV.spT=WV.boss?2.2:Math.max(.5,1.1-WV.wave*.04);
+ const n=Math.min(WV.toSpawn,WV.boss?2:3+(WV.wave>2?1:0)+(WV.wave>5?1:0)+(WV.wave>8?1:0),cap-wvAlive());
  for(let i=0;i<n;i++){const a=R(0,6.283),d=R(14,20),p=freeNear(Math.max(4,Math.min(MW-4,P.x+Math.cos(a)*d)),Math.max(4,Math.min(MH-4,P.z+Math.sin(a)*d)),3);
   if(p){mkGob(pickK(),p[0],p[1],{st:'chase',hm:stageMobHpMul()*(1+WV.wave*.05),native:true}).waveMob=true;WV.toSpawn--;}}
 }
@@ -2200,7 +2200,7 @@ function wvCardInfo(c){if(c.t==='w'){const d=WD[c.id];return {tag:'武器',c:d.c
 function wvApply(c){
  if(c.t==='w'){
   if(WV.picks===0){wvEquip(0,c.id);WV.picks=1;say('已装备 '+WD[c.id].n+'（左键）');return;}
-  WV.picks=2;wvChooseHand(c.id);return 'hand';}
+  const old=WV.hand[0],oa=WV.A[0];wvEquip(0,c.id);WV.hand[1]=old;WV.A[1]=oa;WV.picks=2;say(`${WD[c.id].n} 在左键，${WD[old].n} 移到右键`);return;}
  if(c.t==='i'){const own=WV.items.find(i=>i&&i.id===c.id);if(own)own.n=WI[c.id].cnt;else{const k=WV.items.indexOf(null);WV.items[k]={id:c.id,n:WI[c.id].cnt};say(`${WI[c.id].n} → 按键 ${k+1}`);}return;}
  const id=c.id,lv=WV.pv[id]=(WV.pv[id]||0)+1;
  if(id==='ms')P.g.ms=(P.g.ms||0)+.08;if(id==='roll')P.g.dashCd=(P.g.dashCd||0)+.15;if(id==='killheal')P.g.killHeal=(P.g.killHeal||0)+1;
