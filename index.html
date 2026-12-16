@@ -320,7 +320,7 @@ function toggleSiteBounds(){MAP.showBounds=!MAP.showBounds;if(!MAP.bounds){MAP.b
 /* ===== [地图结构] 结束 ===== */
 
 /* ============ 荒野地图：区域与据点生成 ============ */
-let MODE='wild',MW=84,MH=84,CURRENT_MAP='yellow';const WILD_N=84,CAMP_N=36,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
+let MODE='wild',MW=84,MH=84,CURRENT_MAP='yellow';const WILD_N=56,CAMP_N=36,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
 let WMASK,OCC=[],FIREA=[],WATERM=null,PORTAL=null;let tile,solid,world,groundTex,groundCtx;const camps=[],fires=[],ruins=[];
 function paintBattlefieldTracks(g){
   g.save();g.globalAlpha=.22;g.strokeStyle='#5d4034';g.lineWidth=1;
@@ -1177,6 +1177,7 @@ function startStage(carryOver){
   AUDIO.playBgm('wild');
   const mn=(MAP_DEFS[CURRENT_MAP]||MAP_DEFS.yellow).n;
   say(carryOver?`进入第 ${RUN_META.stage} 图 · ${mn}（生命恢复 40%）`:`第 1 图 · ${mn} · 击杀小兵拾取经验升级！`);
+  WV.onStage(!!carryOver);
 }
 function advanceStage(){
   RUN_META.stage++;
@@ -1358,8 +1359,8 @@ function syncSpells(){
 }
 const slotM=(sl,k)=>sl.m[k]||0;
 function chargeStage(i=P.chSlot){const ms=maxChargeStage(i);if(ms<=0)return 0;return Math.min(ms,CFG.charge.filter(t=>P.ch>=t*chargeTime(i)).length);}
-function beginCharge(i){if(PAUSE||BAG_SYS.open||!running||P.hp<=0||P.dt>0||P.recall||P.ch>=0)return;syncSpells();P.ch=0;P.chSlot=i;P.fullFired=false;}
-function release(i){if(P.ch<0||P.chSlot!==i)return;syncSpells();const stage=chargeStage(i);P.ch=-1;AUDIO.updateCharge(-1,CHG,0,false);if(P.hp>0&&P.dt<=0)castShoot(i,stage);}
+function beginCharge(i){WV.hold[i]=1;return;if(PAUSE||BAG_SYS.open||!running||P.hp<=0||P.dt>0||P.recall||P.ch>=0)return;syncSpells();P.ch=0;P.chSlot=i;P.fullFired=false;}
+function release(i){WV.hold[i]=0;return;if(P.ch<0||P.chSlot!==i)return;syncSpells();const stage=chargeStage(i);P.ch=-1;AUDIO.updateCharge(-1,CHG,0,false);if(P.hp>0&&P.dt<=0)castShoot(i,stage);}
 function assist(dir,rng=16){let best=null,bs=1e9;for(const z of Z){if(z.hp<=0||z.npc)continue;const dx=z.x-P.x,dz=z.z-P.z,d=Math.hypot(dx,dz);if(d>rng)continue;let da=Math.atan2(dz,dx)-dir;da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(da)>.32)continue;const sc=d+Math.abs(da)*18;if(sc<bs){bs=sc;best=z;}}return best;}
 const aimAt=dir=>{const z=assist(dir);return z?Math.atan2(z.z-P.z,z.x-P.x):dir;};
 function aimPoint(max=12){const z=assist(P.aim,max+2);if(z)return [z.x,z.z];if(!TOUCH&&tmpV){const d=Math.min(max,Math.hypot(tmpV.x-P.x,tmpV.z-P.z));return [P.x+Math.cos(P.aim)*d,P.z+Math.sin(P.aim)*d];}return [P.x+Math.cos(P.aim)*7,P.z+Math.sin(P.aim)*7];}
@@ -2003,8 +2004,8 @@ const RINGS=[];
 /* 经验球：小怪死后掉落，靠近自动吸附，满槽升级 */
 const XPT=(()=>{const c=document.createElement('canvas');c.width=c.height=10;const g=c.getContext('2d');g.fillStyle='#1f9d55';g.fillRect(3,1,4,8);g.fillRect(1,3,8,4);g.fillStyle='#5cf096';g.fillRect(3,2,4,6);g.fillRect(2,3,6,4);g.fillStyle='#d8ffea';g.fillRect(3,3,2,2);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;})();
 const xpNeeded=lv=>Math.round(28+(lv-1)*22+Math.pow(lv-1,1.3)*8);
-function dropXpOrb(x,z,xp){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:XPT,transparent:true}));s.center.set(.5,0);s.scale.set(.46,.46,1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28),sp=R(1.2,2.8);DROPS.push({x,z,t:60,s,xp,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(2.5,4.2)});}
-function gainXp(v){
+function dropXpOrb(x,z,xp){if(WV.on){WV.xp(xp);return;}const s=new THREE.Sprite(new THREE.SpriteMaterial({map:XPT,transparent:true}));s.center.set(.5,0);s.scale.set(.46,.46,1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28),sp=R(1.2,2.8);DROPS.push({x,z,t:60,s,xp,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(2.5,4.2)});}
+function gainXp(v){if(WV.on){WV.xp(v);return;}
  if(!P||P.hp<=0)return;
  P.xp=(P.xp||0)+v;
  while(P.xp>=P.nxp){
@@ -2029,7 +2030,7 @@ function kill(z){if(z.boss&&z.bossId==='menghuo'&&!z.revived){clearBossAction(z)
 /* ============ 主循环 ============ */
 let last=0;
 function update(dt){
-  S.t+=dt;S.stageT=(S.stageT||0)+dt;RUN_META.totalTime+=dt;if(MODE==='wild')tickRun(dt);if(S.msgT>0&&(S.msgT-=dt)<=0)$('msg').style.opacity=0;P.anT+=dt;
+  S.t+=dt;S.stageT=(S.stageT||0)+dt;RUN_META.totalTime+=dt;if(MODE==='wild')tickRun(dt);if(S.msgT>0&&(S.msgT-=dt)<=0)$('msg').style.opacity=0;P.anT+=dt;if(WV.on&&MODE==='wild')WV.tick(dt);
   let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),mz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
   if(stickL){const dx=stickL.x-stickL.ox,dy=stickL.y-stickL.oy,d=Math.hypot(dx,dy);if(d>8){mx=dx/Math.max(d,50);mz=dy/Math.max(d,50);}}
   const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}mvx=mx;mvz=mz;
@@ -2050,7 +2051,7 @@ function update(dt){
   const baseMax=Math.min(48,Math.round(14+m*6+(RUN_META.stage-1)*3));
   const maxAlive=Math.max(4,Math.round(baseMax*(bossActive?ENDLESS_CFG.bossMobRatio:1)));
   const aliveMobs=Z.filter(e=>e.hp>0&&!e.npc&&!e.boss&&!e.altarGuard).length;
-  if(S.spawnT<=0&&aliveMobs<maxAlive){
+  if(!WV.on&&S.spawnT<=0&&aliveMobs<maxAlive){
     const batch=bossActive?Math.min(2,maxAlive-aliveMobs):Math.min(5,2+Math.floor(m*.6));
     const baseAng=R(0,6.283);
     for(let i=0;i<batch&&aliveMobs+i<maxAlive;i++){
@@ -2109,6 +2110,206 @@ function update(dt){
 }
 function result(h,t){const ov=$('ov');ov.classList.remove('hide');$('ldbar').classList.add('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;renderFactionSel();const gb=$('go');gb.disabled=false;gb.textContent='再来一局';}
 function fmtTime(sec){return `${sec/60|0}:${(sec%60|0).toString().padStart(2,'0')}`;}
+/* ===== 异世界突击：弹药武器 / 道具 / 波次 / 直升机补给 ===== */
+const WD={
+ smg:{n:'冲锋枪',mag:40,res:320,rl:1.2,rate:.09,dmg:15,el:'none',c:'#ffe9a0',d:'稳定连射，弹药充足'},
+ shotgun:{n:'霰弹枪',mag:8,res:56,rl:1.6,rate:.8,dmg:13,el:'none',c:'#ffc880',d:'近距离多发散射，强击退'},
+ gl:{n:'榴弹发射器',mag:6,res:30,rl:2.0,rate:.75,dmg:70,el:'fire',c:'#ff9a50',d:'抛物线榴弹，范围爆炸'},
+ cryo:{n:'冷冻枪',mag:30,res:150,rl:1.5,rate:.14,dmg:12,el:'ice',c:'#9be8ff',d:'冷冻弹累积寒冷，减速并冻结'},
+ arc:{n:'电弧枪',mag:25,res:125,rl:1.4,rate:.2,dmg:20,el:'thunder',c:'#ffe45e',d:'电弧在敌人间连锁跳跃'}};
+const WI={
+ grenade:{n:'手雷',cnt:5,c:'#a0d080',d:'投掷爆炸，半径中等'},
+ rocket:{n:'火箭筒',cnt:3,c:'#ff7a40',d:'直射火箭，大范围重爆炸'},
+ molotov:{n:'燃烧瓶',cnt:4,c:'#ff8a30',d:'落地形成持续燃烧区'},
+ frost:{n:'冷冻雷',cnt:4,c:'#9be8ff',d:'爆炸冻结范围内敌人'},
+ medkit:{n:'医疗包',cnt:2,c:'#80ff9a',d:'立即恢复 40% 生命'}};
+const WP={
+ mag:{n:'扩容弹匣',d:'弹匣容量 +25%',max:4},res:{n:'弹药储备',d:'备弹上限 +30%',max:4},rl:{n:'快速换弹',d:'换弹时间 -25%',max:3},
+ recycle:{n:'弹药回收',d:'击杀有 8% 几率返还 3 发弹药',max:4},fullmag:{n:'满匣突袭',d:'换弹后前 6 发伤害 +40%',max:3},
+ laststand:{n:'最后一搏',d:'弹匣最后 5 发伤害 +50%',max:3},mastery:{n:'弹药精通',d:'每击杀 10 个，返还半个弹匣',max:3},
+ tempo:{n:'联动',d:'换弹后 3 秒射速 +30%',max:3},rate:{n:'射速提升',d:'射速 +12%',max:4},dmg:{n:'火力强化',d:'伤害 +12%',max:5},
+ crit:{n:'暴击',d:'暴击率 +8%，暴伤 1.8 倍',max:4},ms:{n:'轻装',d:'移动速度 +8%',max:3},hp:{n:'强化护甲',d:'最大生命 +20 并回复 20',max:5},
+ killheal:{n:'战场急救',d:'击杀回复 1 点生命',max:3},roll:{n:'战术翻滚',d:'翻滚冷却 -15%',max:3},blast:{n:'爆破专家',d:'爆炸半径 +20%',max:3},
+ pierce:{n:'穿甲弹',d:'子弹多穿透 1 个敌人',max:2},chain:{n:'强化电弧',d:'电弧连锁数 +1',max:3},pellets:{n:'加粗弹丸',d:'霰弹弹丸 +2',max:3}};
+const WV={on:true,hold:[0,0],hand:['smg',null],A:[null,null],picks:0,items:[null,null,null],pv:{},lvB:0,wave:0,phase:'ready',t:3,tm:0,toSpawn:0,total:0,kills:0,spT:0,boss:false,bossDead:false,
+ crate:null,heli:null,hidden:[],modal:null,killCt:0,tempoT:0,mapSeen:null,rstT:0};
+const wvHud=document.createElement('div');wvHud.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;font:14px FCPix,monospace;color:#f2e6c8;text-shadow:1px 1px #000';
+wvHud.innerHTML='<div id="wvTop" style="position:absolute;top:34px;left:50%;transform:translateX(-50%);text-align:center;font-size:16px"></div><div id="wvAmmo" style="position:absolute;right:14px;bottom:14px;text-align:right;line-height:1.5;background:#0009;padding:6px 10px;border:1px solid #6a5a3a"></div><div id="wvBig" style="position:absolute;top:30%;left:50%;transform:translateX(-50%);font-size:30px;opacity:0;transition:opacity .4s;color:#ffe090"></div>';
+document.body.appendChild(wvHud);
+const wvDlg=document.createElement('div');wvDlg.style.cssText='display:none;position:fixed;inset:0;z-index:30;background:#000a;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:FCPix,monospace;color:#f2e6c8';document.body.appendChild(wvDlg);
+function wvBig(t){const e=$('wvBig');e.textContent=t;e.style.opacity=1;clearTimeout(wvBig.h);wvBig.h=setTimeout(()=>e.style.opacity=0,2200);}
+const wvCap=(h)=>{const A=WV.A[h];return Math.round(WD[WV.hand[h]].mag*(1+.25*(WV.pv.mag||0)));};
+const wvResCap=(h)=>Math.round(WD[WV.hand[h]].res*(1+.3*(WV.pv.res||0)));
+function wvEquip(h,id){WV.hand[h]=id;WV.A[h]={mag:Math.round(WD[id].mag*(1+.25*(WV.pv.mag||0))),res:Math.round(WD[id].res*(1+.3*(WV.pv.res||0))),rl:0,cd:0,bonus:0};}
+function wvReset(){WV.hold=[0,0];WV.hand=['smg',null];WV.A=[null,null];WV.picks=0;WV.items=[null,null,null];WV.pv={};WV.lvB=0;WV.wave=0;WV.phase='ready';WV.t=3;WV.kills=0;WV.killCt=0;WV.tempoT=0;wvEquip(0,'smg');}
+function wvClearObjs(){for(const k of ['crate','heli']){if(WV[k]){for(const s of WV[k].objs||[])scene.remove(s);WV[k]=null;}}for(const c of WV.hidden)for(const s of c.objs)scene.remove(s);WV.hidden=[];}
+const wvTex={};
+function wvCanvasTex(key,w,h,draw){if(wvTex[key])return wvTex[key];const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return wvTex[key]=t;}
+const wvHeliTex=()=>wvCanvasTex('heli',64,36,g=>{g.fillStyle='#3a4a3a';g.fillRect(10,14,36,12);g.fillStyle='#2a362a';g.fillRect(46,17,16,5);g.fillRect(58,11,3,12);g.fillStyle='#8ab0c0';g.fillRect(12,16,10,6);g.fillStyle='#1a2018';g.fillRect(24,26,20,2);g.fillRect(2,8,60,2);g.fillStyle='#5a6a5a';g.fillRect(28,10,3,5);});
+const wvCrateTex=(c)=>wvCanvasTex('crate'+c,24,24,g=>{g.fillStyle='#3a2a14';g.fillRect(1,5,22,18);g.fillStyle=c;g.fillRect(3,7,18,14);g.fillStyle='#1a1208';g.fillRect(3,13,18,2);g.fillRect(11,7,2,14);g.fillStyle='#fff8';g.fillRect(4,8,16,1);});
+function wvSprite(tex,sc,h,x,z,cy=0){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));s.center.set(.5,cy);s.scale.set(sc,sc*tex.image.height/tex.image.width,1);s.position.set(x,h,z);scene.add(s);return s;}
+function wvBeam(x,z,c){const m=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,14,8,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.set(x,7,z);scene.add(m);return m;}
+const wvFmt=s=>`${s/60|0}:${(s%60|0).toString().padStart(2,'0')}`;
+function wvAlive(){return Z.filter(e=>e.hp>0&&!e.npc&&!e.boss).length;}
+function wvStartWave(){
+ WV.wave++;const boss=WV.wave%5===0;WV.boss=boss;WV.bossDead=false;WV.kills=0;
+ RUN_META.stage=1+Math.floor((WV.wave-1)/5);
+ WV.total=WV.toSpawn=boss?12:Math.round(10+WV.wave*3.2);WV.tm=boss?0:60;WV.spT=0;WV.phase='fight';
+ if(boss){spawnBoss(null,false,false);wvBig(`第 ${WV.wave} 波 · Boss 来袭`);}else wvBig(`第 ${WV.wave} 波`);
+ AUDIO.sfx('pick_sp');
+}
+function wvSpawn(dt){
+ WV.spT-=dt;if(WV.toSpawn<=0||WV.spT>0)return;
+ const cap=WV.boss?6:Math.min(34,10+WV.wave*2);if(wvAlive()>=cap)return;
+ WV.spT=WV.boss?2.2:Math.max(.7,1.8-WV.wave*.06);
+ const n=Math.min(WV.toSpawn,WV.boss?2:2+(WV.wave>3?1:0)+(WV.wave>7?1:0),cap-wvAlive());
+ for(let i=0;i<n;i++){const a=R(0,6.283),d=R(14,20),p=freeNear(Math.max(4,Math.min(MW-4,P.x+Math.cos(a)*d)),Math.max(4,Math.min(MH-4,P.z+Math.sin(a)*d)),3);
+  if(p){mkGob(pickK(),p[0],p[1],{st:'chase',hm:stageMobHpMul()*(1+WV.wave*.05),native:true}).waveMob=true;WV.toSpawn--;}}
+}
+function wvRetreat(){for(const z of Z)if(z.hp>0&&!z.npc&&!z.boss){z.hp=0;z.dieT=3;}}
+function wvCallHeli(tier){
+ const dp=freeNear(P.x,P.z,5)||[P.x,P.z+2];const sx=dp[0]-34,sz=dp[1]-6;
+ const h=wvSprite(wvHeliTex(),6,7,sx,sz,.5);WV.heli={t:0,sx,sz,dx:dp[0],dz:dp[1],tier,objs:[h],dropped:false};
+ WV.phase='heli';AUDIO.sfx('boom_arcane');wvBig(tier>=3?'Boss 补给直升机抵达':'补给直升机抵达');
+}
+function wvHeliTick(dt){
+ const H=WV.heli;if(!H)return;H.t+=dt;const s=H.objs[0];
+ const k=Math.min(1,H.t/2.5),ko=Math.max(0,(H.t-3.2)/3);
+ s.position.x=H.sx+(H.dx-H.sx)*k+ko*ko*40;s.position.z=H.sz+(H.dz-H.sz)*k-ko*6;s.position.y=7+Math.sin(S.t*8)*.08;
+ if(!H.dropped&&H.t>=2.5){H.dropped=true;const col=H.tier>=3?'#ffd040':H.tier===2?'#50d0ff':H.tier===1?'#60e070':'#a0a0a0';
+  const sp=wvSprite(wvCrateTex(col),1.5,7,H.dx,H.dz,0),bm=wvBeam(H.dx,H.dz,col);
+  WV.crate={x:H.dx,z:H.dz,tier:H.tier,sp,bm,h:7,objs:[sp,bm],kr:WV.kills/Math.max(1,WV.total)};}
+ if(WV.crate&&WV.crate.h>0){WV.crate.h=Math.max(0,WV.crate.h-dt*9);WV.crate.sp.position.y=WV.crate.h;}
+ if(H.t>7){scene.remove(s);WV.heli=null;}
+}
+function wvHeal(f){const h=Math.round(P.mhp*f);P.hp=Math.min(P.mhp,P.hp+h);dmgNumTxt(P.x,P.z,'+'+h,'#80ff9a');}
+function wvRefill(f){for(let h=0;h<2;h++){const A=WV.A[h];if(!A)continue;A.res=Math.min(wvResCap(h),A.res+Math.round(wvResCap(h)*f));}
+ for(const it of WV.items)if(it)it.n=Math.min(WI[it.id].cnt,it.n+Math.ceil(WI[it.id].cnt*f));}
+function wvPickCards(n,good){
+ const pool=[];
+ if(WV.picks<2)for(const id in WD)if(!WV.hand.includes(id))pool.push({t:'w',id,w:4});
+ for(const id in WI){const own=WV.items.find(i=>i&&i.id===id);if(own||WV.items.includes(null))pool.push({t:'i',id,w:2});}
+ for(const id in WP){const lv=WV.pv[id]||0;if(lv>=WP[id].max)continue;if(id==='chain'&&!WV.hand.includes('arc'))continue;if(id==='pellets'&&!WV.hand.includes('shotgun'))continue;if(id==='blast'&&!WV.hand.some(w=>w==='gl')&&!WV.items.some(i=>i&&['grenade','rocket','frost'].includes(i.id)))continue;pool.push({t:'p',id,w:3});}
+ const out=[];if(WV.picks<2){const ws=pool.filter(c=>c.t==='w');if(ws.length)out.push(ws.splice(Math.floor(Math.random()*ws.length),1)[0]);pool.splice(pool.indexOf(out[0]),1);}
+ while(out.length<n&&pool.length){let tot=pool.reduce((a,c)=>a+c.w,0),r=Math.random()*tot,j=0;for(;j<pool.length;j++){r-=pool[j].w;if(r<=0)break;}out.push(pool.splice(Math.min(j,pool.length-1),1)[0]);}
+ return out;
+}
+function wvCardInfo(c){if(c.t==='w'){const d=WD[c.id];return {tag:'武器',c:d.c,n:d.n,d:d.d+`｜弹匣${d.mag}/备弹${d.res}`};}
+ if(c.t==='i'){const d=WI[c.id],own=WV.items.find(i=>i&&i.id===c.id);return {tag:'道具',c:d.c,n:d.n,d:d.d+(own?'｜补满数量':`｜数量${d.cnt}`)};}
+ const d=WP[c.id],lv=WV.pv[c.id]||0;return {tag:'强化',c:'#d8e4ff',n:d.n+(lv?` Lv${lv+1}`:''),d:d.d};}
+function wvApply(c){
+ if(c.t==='w'){
+  if(WV.picks===0){wvEquip(0,c.id);WV.picks=1;say('已装备 '+WD[c.id].n+'（左键）');return;}
+  WV.picks=2;wvChooseHand(c.id);return 'hand';}
+ if(c.t==='i'){const own=WV.items.find(i=>i&&i.id===c.id);if(own)own.n=WI[c.id].cnt;else{const k=WV.items.indexOf(null);WV.items[k]={id:c.id,n:WI[c.id].cnt};say(`${WI[c.id].n} → 按键 ${k+1}`);}return;}
+ const id=c.id,lv=WV.pv[id]=(WV.pv[id]||0)+1;
+ if(id==='ms')P.g.ms=(P.g.ms||0)+.08;if(id==='roll')P.g.dashCd=(P.g.dashCd||0)+.15;if(id==='killheal')P.g.killHeal=(P.g.killHeal||0)+1;
+ if(id==='hp'){P.mhp+=20;P.hp=Math.min(P.mhp,P.hp+20);}
+ if(id==='mag')for(let h=0;h<2;h++)if(WV.A[h])WV.A[h].mag+=Math.round(WD[WV.hand[h]].mag*.25);
+}
+function wvChooseHand(id){
+ const names=h=>WV.hand[h]?`替换 ${WD[WV.hand[h]].n}`:'（空）';
+ wvDlg.innerHTML=`<div style="font-size:22px">新武器：${WD[id].n} · 装到哪只手？</div><div style="display:flex;gap:16px"><button class="wvb" data-h="0">左键<br>${names(0)}</button><button class="wvb" data-h="1">右键<br>${names(1)}</button></div>`;
+ wvStyleBtns();wvDlg.querySelectorAll('.wvb').forEach(b=>b.onclick=()=>{wvEquip(+b.dataset.h,id);say(`已装备 ${WD[id].n}`);WV.modal.next();});
+ WV.modal.hand=true;
+}
+function wvStyleBtns(){wvDlg.querySelectorAll('.wvb').forEach(b=>b.style.cssText='width:200px;min-height:120px;background:#2a2218;color:#f2e6c8;border:2px solid #b08848;font:15px FCPix,monospace;cursor:pointer;padding:10px;line-height:1.6');}
+function wvOpenCards(n,title,after,opts={}){
+ const cards=wvPickCards(n);PAUSE=true;WV.hold=[0,0];
+ const M=WV.modal={cards,after,hand:false,next(){wvDlg.style.display='none';PAUSE=false;WV.modal=null;after&&after();}};
+ wvDlg.style.display='flex';
+ wvDlg.innerHTML=`<div style="font-size:24px;color:#ffe090">${title}</div><div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center">`+cards.map((c,i)=>{const f=wvCardInfo(c);return `<button class="wvb" data-i="${i}" style="border-color:${f.c}"><div style="font-size:12px;color:${f.c}">[${f.tag}] 按 ${i+1}</div><div style="font-size:18px;margin:6px 0">${f.n}</div><div style="font-size:13px;color:#cdbf9c">${f.d}</div></button>`}).join('')+'</div>';
+ wvStyleBtns();wvDlg.querySelectorAll('.wvb').forEach(b=>b.onclick=()=>wvChoose(+b.dataset.i));
+}
+function wvChoose(i){const M=WV.modal;if(!M||M.hand||!M.cards[i])return;AUDIO.sfx('pick_sp');if(wvApply(M.cards[i])!=='hand')M.next();}
+addEventListener('keydown',e=>{
+ if(WV.modal){const n=+e.code.replace('Digit','');if(!WV.modal.hand&&n>=1&&n<=WV.modal.cards.length){e.stopImmediatePropagation();wvChoose(n-1);}return;}
+ if(!running||PAUSE||MODE!=='wild'||e.repeat)return;
+ if(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3')wvUseItem(+e.code.slice(5)-1);
+ if(e.code==='KeyR')for(let h=0;h<2;h++)wvReload(h);
+},true);
+function wvReload(h){const A=WV.A[h];if(!A||A.rl>0||A.res<=0||A.mag>=wvCap(h))return;A.rl=WD[WV.hand[h]].rl*Math.max(.35,1-.25*(WV.pv.rl||0));}
+function wvDmg(base,h){const pv=WV.pv;let d=base*(1+WV.lvB)*(1+.12*(pv.dmg||0));const A=h>=0?WV.A[h]:null;
+ if(A){if(A.bonus>0)d*=1+.4*(pv.fullmag||0);if(A.mag<=5&&pv.laststand)d*=1+.5*pv.laststand;}
+ if(Math.random()<.05+.08*(pv.crit||0))d*=1.8;return d;}
+function wvExplode(x,z,r,dmg,el='fire'){r*=1+.2*(WV.pv.blast||0);fxSpr(el==='ice'?'frost_nova':'fire_impact',x,.5,z,r*2,.45);vfxBurst(x,.5,z,el==='ice'?'#9be8ff':'#ff9a50',r,.4);AUDIO.sfx(BOOM_SFX[EL[el]?.si||0]);area(x,z,r,dmg,7,{el,st:el==='ice'?100:15});}
+function wvThrow(anim,tint,tx,tz,boom,life=.7){shoot(P.aim,{anim,tint,sc:1.1,speed:0,life,parabola:1,sx:P.x,sz:P.z,tx,tz,arcH:2.6,dmg:0,el:'none',boom});}
+function wvUseItem(k){const it=WV.items[k];if(!it||it.n<=0||P.hp<=0)return;const [tx,tz]=aimPoint(it.id==='rocket'?18:11);P.castT=.22;
+ if(it.id==='medkit'){if(P.hp>=P.mhp)return;wvHeal(.4);}
+ else if(it.id==='grenade')wvThrow('fireball','#a0d080',tx,tz,(x,z)=>wvExplode(x,z,3.2,wvDmg(110,-1)));
+ else if(it.id==='molotov')wvThrow('fireball','#ff8a30',tx,tz,(x,z)=>{fxSpr('fire_impact',x,.5,z,5,.4);zone(x,z,2.6,5,34*(1+WV.lvB),'fire');});
+ else if(it.id==='frost')wvThrow('ice_shard','#9be8ff',tx,tz,(x,z)=>wvExplode(x,z,4,wvDmg(25,-1),'ice'));
+ else if(it.id==='rocket'){const a=aimAt(P.aim);shoot(a,{anim:'fireball',tint:'#ffb070',rot:1,sc:1.6,speed:20,life:1,trail:1,dmg:wvDmg(60,-1),el:'fire',kb:5,boom:(x,z)=>wvExplode(x,z,4.4,wvDmg(190,-1))});}
+ AUDIO.sfx('cast_fire');if(--it.n<=0&&it.id!=='medkit'){/* 保留空格，下次补给补满 */}
+}
+function wvFire(h,dt){
+ const w=WD[WV.hand[h]],A=WV.A[h],pv=WV.pv;if(!w||!A)return;
+ if(A.rl>0){A.rl-=dt;if(A.rl<=0){const need=wvCap(h)-A.mag,take=Math.min(need,A.res);A.mag+=take;A.res-=take;A.bonus=6;if(pv.tempo)WV.tempoT=3;AUDIO.sfx('pick_sp');}return;}
+ A.cd-=dt;if(!WV.hold[h]||A.cd>0)return;
+ if(A.mag<=0){wvReload(h);if(A.rl<=0&&A.res<=0&&!A.empty){A.empty=1;say('弹药耗尽！等待补给');}return;}
+ A.mag--;A.empty=0;if(A.bonus>0)A.bonus--;
+ A.cd=w.rate/((1+.12*(pv.rate||0))*(WV.tempoT>0?1+.3*pv.tempo:1));
+ const id=WV.hand[h],a=aimAt(P.aim),pier=pv.pierce||0;P.castT=.22;P.aimDirT=.3;
+ vfxBurst(P.x+Math.cos(a)*.9,1,P.z+Math.sin(a)*.9,w.c,.45,.08);
+ const snd=(id==='shotgun'||id==='gl')?BIG_SFX:CAST_SFX;AUDIO.sfx(snd[EL[w.el].si]);if(MODE==='wild')noise(16);
+ if(id==='smg'||id==='cryo'){const ja=a+R(-.04,.04);shoot(ja,{anim:id==='cryo'?'ice_shard':'bullet',tint:id==='cryo'?null:'#ffe9a0',rot:1,sc:id==='cryo'?1.1:1.7,speed:26,life:.9,trail:1,dmg:wvDmg(w.dmg,h),el:w.el,kb:2,st:id==='cryo'?30:0,slow:id==='cryo',pierce:pier,hand:h});}
+ else if(id==='shotgun'){const n=6+2*(pv.pellets||0);for(let k=0;k<n;k++){shoot(a+(k/(n-1)-.5)*.5+R(-.03,.03),{anim:'bullet',tint:'#ffc880',rot:1,sc:1.3,speed:24,life:.32,dmg:wvDmg(w.dmg,h),el:'none',kb:9,pierce:pier,hand:h});}}
+ else if(id==='gl'){const [tx,tz]=aimPoint(13);const d=wvDmg(w.dmg,h);wvThrow('fireball','#ff9a50',tx,tz,(x,z)=>wvExplode(x,z,3.4,d*1.6));}
+ else if(id==='arc'){chainAt(P.x+Math.cos(a)*.6,P.z+Math.sin(a)*.6,3+(pv.chain||0),wvDmg(w.dmg,h),1,{el:'thunder',st:20,hand:h},a);}
+}
+WV.xp=function(v){P.xp=(P.xp||0)+v*.6;P.nxp=P.nxp||28;while(P.xp>=P.nxp){P.xp-=P.nxp;P.lv=(P.lv||1)+1;P.nxp=xpNeeded(P.lv);WV.lvB+=.015;P.mhp+=3;P.hp=Math.min(P.mhp,P.hp+3);}
+ WV.kills++;const pv=WV.pv;
+ if(pv.recycle&&Math.random()<.08)for(let h=0;h<2;h++)if(WV.A[h])WV.A[h].mag=Math.min(wvCap(h),WV.A[h].mag+3);
+ if(pv.mastery&&++WV.killCt%10===0)for(let h=0;h<2;h++)if(WV.A[h])WV.A[h].mag=Math.min(wvCap(h),WV.A[h].mag+Math.round(wvCap(h)*.5*pv.mastery/2+1));
+ if(Math.random()<.05){const h=WV.A[0]&&WV.A[0].res<wvResCap(0)?0:1;if(WV.A[h]){WV.A[h].res=Math.min(wvResCap(h),WV.A[h].res+Math.round(WD[WV.hand[h]].mag*.5));dmgNumTxt(P.x,P.z,'+弹药','#ffe090');}}};
+WV.bossDown=function(){WV.bossDead=true;};
+WV.onStage=function(carry){
+ wvClearObjs();for(const z of Z)if(z.hp>0&&!z.boss&&!z.waveMob){z.hp=0;z.dieT=3;}
+ if(!carry)wvReset();else{WV.phase='ready';WV.t=4;}
+ P.g=P.g||{};
+ // 隐藏的遗落箱子
+ for(let i=0;i<3;i++){let p=null;for(let k=0;k<40&&!p;k++){const q=freeNear(R(5,MW-5),R(5,MH-5),1);if(q&&Math.hypot(q[0]-P.x,q[1]-P.z)>22)p=q;}if(!p)continue;
+  const sp=wvSprite(wvCrateTex('#6a5a40'),1.1,0,p[0],p[1],0);WV.hidden.push({x:p[0],z:p[1],objs:[sp],open:false});}
+};
+WV.tick=function(dt){
+ if(!running||P.hp<=0)return;
+ if(WV.tempoT>0)WV.tempoT-=dt;
+ for(let h=0;h<2;h++)wvFire(h,dt);
+ wvHeliTick(dt);
+ if(WV.phase==='ready'){WV.t-=dt;if(WV.t<=0)wvStartWave();}
+ else if(WV.phase==='fight'){
+  if(!WV.boss)WV.tm-=dt;wvSpawn(dt);
+  const alive=wvAlive(),bossAlive=RUN.boss&&RUN.boss.hp>0;
+  const cleared=WV.toSpawn<=0&&alive===0&&(!WV.boss||(WV.bossDead&&!bossAlive));
+  if(cleared||(!WV.boss&&WV.tm<=0)||(WV.boss&&WV.bossDead&&!bossAlive)){
+   const kr=WV.kills/Math.max(1,WV.total);wvRetreat();
+   const tier=WV.boss?3:kr>=.8?2:kr>=.5?1:0;WV.kr=kr;
+   if(!cleared&&!WV.boss)wvBig('敌军撤退');wvCallHeli(tier);}
+ }
+ else if(WV.phase==='heli'){const C=WV.crate;if(C&&C.h<=0&&Math.hypot(C.x-P.x,C.z-P.z)<1.8){wvOpenCrate(C);}}
+ else if(WV.phase==='rest'){WV.t-=dt;if(WV.t<=0){if(WV.boss)advanceStage();else wvStartWave();}}
+ for(const c of WV.hidden)if(!c.open&&Math.hypot(c.x-P.x,c.z-P.z)<1.5){c.open=true;for(const s of c.objs)scene.remove(s);wvRefill(.5);say('找到了遗落的箱子！');wvOpenCards(3,'遗落的箱子 · 选择一项',null);break;}
+ wvHud2();
+};
+function wvOpenCrate(C){
+ for(const s of C.objs)scene.remove(s);WV.crate=null;
+ const t=C.tier;wvRefill(1);
+ const done=()=>{WV.phase='rest';WV.t=WV.boss?4:8;if(WV.boss)wvBig('Boss 击破 · 即将转移');else wvBig('补给完成 · 准备下一波');};
+ if(t===0){wvHeal(.3);say('杀敌不足 50%：只有基础补给');done();return;}
+ if(t===3){wvHeal(.5);wvOpenCards(4,'Boss 补给箱 · 选一项',()=>wvOpenCards(4,'Boss 补给箱 · 再选一项',done));return;}
+ wvHeal(.3);wvOpenCards(t===2?4:3,t===2?'补给箱（击杀≥80%）· 选一项':'补给箱 · 选一项',done);
+}
+function wvHud2(){
+ const top=$('wvTop');let s=`第 ${WV.wave||1} 波`;
+ if(WV.phase==='fight')s+=WV.boss?` · Boss 战 · 剩余 ${wvAlive()+(RUN.boss?.hp>0?1:0)+WV.toSpawn}`:` · 剩余 ${wvAlive()+WV.toSpawn} · 倒计时 ${wvFmt(Math.max(0,WV.tm))}`;
+ else if(WV.phase==='ready')s=`第 ${WV.wave+1} 波 · ${Math.ceil(WV.t)} 秒后开始`;
+ else if(WV.phase==='heli')s+=' · 去捡补给箱（金色光柱）';else s+=' · 补给完成，准备下一波';
+ top.textContent=s;
+ const row=h=>{const w=WV.hand[h],A=WV.A[h];if(!w)return `<div style="color:#8a7a60">${h?'右键':'左键'}：空</div>`;return `<div style="color:${WD[w].c}">${h?'右键':'左键'} ${WD[w].n} <b style="font-size:18px">${A.rl>0?'换弹…':A.mag}</b>/${A.res}</div>`;};
+ $('wvAmmo').innerHTML=row(0)+row(1)+WV.items.map((it,i)=>it?`<div style="color:${WI[it.id].c}">[${i+1}] ${WI[it.id].n} ×${it.n}</div>`:`<div style="color:#6a5a40">[${i+1}] 空</div>`).join('')+'<div style="font-size:11px;color:#9a8a68">R 换弹 · 空格翻滚</div>';
+ for(const k of ['mp','handHud','chg'])if($(k))$(k).style.display='none';
+}
+
 function over(){
   if(!running)return;
   running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');BAG_SYS.onOver();
@@ -2741,8 +2942,8 @@ function specialMobTick(z,dt){if(atlasCloneTick(z,dt))return true;if(yellowBlade
  if(z.bell&&!z.bell.rung&&z.bell.hits<3){const b=z.bell;if(b.started||seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z))){b.started??=S.t;b.elapsed=S.t-b.started;const d=Math.hypot(b.x-z.x,b.z-z.z)||1;moveBody(z,(b.x-z.x)/d*z.sp*dt,(b.z-z.z)/d*z.sp*dt);z.ph+=dt*6;if(b.elapsed>=3){b.rung=true;startRage('bell'+RUN.bells.indexOf(b),40,{x:b.x,z:b.z,r:30});for(let id=0;id<camps.length;id++)if(Math.hypot(camps[id][0]-b.x,camps[id][1]-b.z)<=30)alertCamp(id);}return true;}}return false;}
 function hitBells(x,z,r,o={}){if(MODE!=='wild'||o.castId==null)return;for(const b of RUN.bells){if(b.hits>=3||Math.hypot(x-b.x,z-b.z)>r+.6||b.casts.has(o.castId))continue;b.casts.add(o.castId);if(++b.hits>=3){world.remove(b.s);treeDust(b.x,b.z);say('警钟塔已摧毁');}}}
 function tickRun(dt){if(!RUN.stats)return;
-  if(!RUN.miniSpawned&&(S.stageT||0)>=ENDLESS_CFG.miniBossTime)spawnBoss(null,false,true);
-  if(RUN.miniKilled&&!RUN.mainSpawned&&RUN.mainBossAt!=null&&(S.stageT||0)>=RUN.mainBossAt)spawnBoss(null,false,false);
+  if(!WV.on&&!RUN.miniSpawned&&(S.stageT||0)>=ENDLESS_CFG.miniBossTime)spawnBoss(null,false,true);
+  if(!WV.on&&RUN.miniKilled&&!RUN.mainSpawned&&RUN.mainBossAt!=null&&(S.stageT||0)>=RUN.mainBossAt)spawnBoss(null,false,false);
   for(const w of [...RUN.warnings]){w.t+=dt;const op=.55+Math.sin(S.t*12)*.18;if(w.mats)w.mats.forEach((m,idx)=>m.opacity=idx===0?op:op*.32);else if(w.m.material)w.m.material.opacity=op;if(w.expire&&w.t>w.T)removeWarning(w);}
   for(let i=(RUN.waves||[]).length-1;i>=0;i--){
    const w=RUN.waves[i];w.t+=dt;const k=Math.min(1,w.t/w.dur),curR=w.r0+(w.r1-w.r0)*k;
@@ -3503,6 +3704,7 @@ const BAG_SYS=(()=>{
 
   function hudHtml(){
     bagBtn.classList.add('hide');
+    return '';
     if(!P||!P.slots)return '';
     const fmt=i=>{
       const el=P.slots[i]?.el||'none';
@@ -3935,7 +4137,7 @@ function openLevelUpReward(){
   openAltar(virtual);
 }
 
-function openBossReward(isMain){
+function openBossReward(isMain){if(WV.on){WV.bossDown();return;}
   const virtual={
     id:-1,type:'element',x:P.x,z:P.z,distFactor:Math.min(1,.45+RUN_META.stage*.12),
     used:false,activated:true,isBossReward:true,advanceAfter:!!isMain,
@@ -4085,7 +4287,7 @@ addEventListener('keydown',e=>{
 },true);
 
 if(window.__w){
-  if(DEBUG)Object.assign(window.__w,{spawnEnemy:mkGob,getProjectiles:()=>ARCANE.shots,hitMonster:hurt,cast:castShoot,spawnBoss,hitTrees,spawnHunters,gainXp,openLevelUpReward,getRun:()=>RUN,getMap:()=>MAP,getDrops:()=>DROPS,getMeta:()=>RUN_META,getMapId:()=>CURRENT_MAP,advanceStage,getState:()=>({running,PAUSE,mode:MODE})});
+  if(DEBUG)Object.assign(window.__w,{WV,spawnEnemy:mkGob,getProjectiles:()=>ARCANE.shots,hitMonster:hurt,cast:castShoot,spawnBoss,hitTrees,spawnHunters,gainXp,openLevelUpReward,getRun:()=>RUN,getMap:()=>MAP,getDrops:()=>DROPS,getMeta:()=>RUN_META,getMapId:()=>CURRENT_MAP,advanceStage,getState:()=>({running,PAUSE,mode:MODE})});
   Object.defineProperty(window.__w,'altars',{get:()=>ALTAR_LIST});
   window.__w.ALTARS=ALTARS;
 }
