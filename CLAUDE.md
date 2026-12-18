@@ -50,3 +50,4 @@
 - 击杀直接给经验（无经验球、无升级弹窗，升级自动小幅加属性）；每图 3 个隐藏遗落箱（选强化）；地图 56×56。
 - 代码：index.html 里 `WV` 模块（WD 武器/WI 道具/WP 被动）。旧元素技能系统保留但不再使用。
 - 第一章怪物（art/ch1/monsters.png/json，每种 16 帧同黄巾格式）：c1_skeleton 骷髅、c1_werewolf 狼人、c1_vampire 吸血鬼（远程血球）、c1_gargoyle 石像鬼（悬空）、c1_necro 死灵法师（远程+每 7 秒召唤 2 骷髅）。刷怪权重见 `wvPickKind`。另有 art/ch1/monsters2：c1_bride 丧尸新娘、c1_plague 瘟疫医生(远程毒球)、c1_knight 亡灵骑士(坦克)、c1_digger 掘墓人僵尸。黄巾素材已全部删除；Boss：狼人头领(小,k=c1_werewolf)与吸血鬼伯爵(主)按 Boss 波交替。
+- 第二章虫族（art/ch2/bugs.png/json，16 帧同格式）：c2_crawl 爬虫幼体、c2_blade 刃肢虫、c2_spit 喷酸虫(远程)、c2_bloat 爆裂囊虫(贴脸自爆/被打爆溅射)、c2_tank 甲壳坦克虫。偶数图（第 2、4…张）刷虫族，奇数图刷亡灵。其余 5 只（钻地虫/飞蛾虫/孵化母虫/钻地巨蠕/虫后）提示词见 docs/ch2-bug-art-prompts.txt，图未出。
