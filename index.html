@@ -2201,7 +2201,7 @@ const wvResCap=s=>WD[s.id].res===Infinity?Infinity:Math.round(WD[s.id].res*(1+.3
 const wvW=()=>WV.S.filter(s=>s&&s.k==='w');
 const wvHas=id=>WV.S.some(s=>s&&s.id===id);
 function wvMakeSlot(t,id){if(t==='w'){const s={k:'w',id,rl:0,cd:0,bonus:0};s.mag=wvCap(s);s.res=wvResCap(s);return s;}return {k:'i',id,n:WI[id].cnt,cd:0};}
-function wvReset(){WV.hold=0;WV.S=[wvMakeSlot('w','smg'),null,null,null,null];WV.cur=0;WV.lastW=0;WV.pv={};WV.lvB=0;WV.wave=0;WV.phase='ready';WV.t=3;WV.kills=0;WV.killCt=0;WV.tempoT=0;WV.healT=5;}
+function wvReset(){WV.hold=0;WV.S=[wvMakeSlot('w','smg'),null,null,null,null];WV.cur=0;WV.lastW=0;WV.pv={};WV.lvB=0;WV.wave=/[?&]ch2/.test(location.search)?3:0;WV.phase='ready';WV.t=3;WV.kills=0;WV.killCt=0;WV.tempoT=0;WV.healT=5;}
 function wvSelect(i){if(i<0||i>4||!WV.S[i]||i===WV.cur)return;WV.cur=i;if(WV.S[i].k==='w')WV.lastW=i;AUDIO.sfx('pick_sp');}
 function wvHeal(f){const h=Math.round(P.mhp*f);P.hp=Math.min(P.mhp,P.hp+h);dmgNumTxt(P.x,P.z,'+'+h,'#80ff9a');}
 function wvRefill(f){for(const s of WV.S){if(!s)continue;if(s.k==='w')s.res=Math.min(wvResCap(s),s.res+Math.round(wvResCap(s)*f));else s.n=Math.min(WI[s.id].cnt,s.n+Math.ceil(WI[s.id].cnt*f));}}
